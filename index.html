@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Unicorn Forest</title>
+<meta name="description" content="Make your own unicorn, then ride it, feed it and fly with it through a green forest. For small children: no reading, no ads, no losing.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#bfeed8">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Unicorn Forest">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Unicorn Forest">
+<meta property="og:description" content="Make your own unicorn, then ride it, feed it and fly with it through a green forest.">
+<meta property="og:url" content="https://hamzeh139.github.io/uniqorn/">
+<meta property="og:image" content="https://hamzeh139.github.io/uniqorn/img/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="game" class="loading">
+  <canvas id="view" aria-label="Unicorn Forest"></canvas>
+
+  <div id="hud">
+    <button id="paintBtn" class="round mid" type="button" aria-label="Design the unicorn"><svg viewBox="0 0 64 64"><path d="M32 7C17 7 6 17.5 6 31.5S17 57 30 57c5 0 6.5-3 5-6.5-2-4.5 1-8 6-8h7c6.5 0 10-4.5 10-11C58 17 47 7 32 7z" fill="#fff" stroke="#8a5bd6" stroke-width="4"/><circle cx="19" cy="31" r="5" fill="#ff5c9d"/><circle cx="26" cy="19" r="5" fill="#ffc42e"/><circle cx="40" cy="18" r="5" fill="#4fc46a"/><circle cx="48" cy="29" r="5" fill="#46a8ff"/></svg></button>
+    <div id="stars" aria-hidden="true"></div>
+    <div id="corner">
+      <button id="skyBtn" class="round mid" type="button" aria-label="Day or night"><svg class="moon" viewBox="0 0 64 64"><path d="M40 8a25 25 0 1 0 17 34A21 21 0 0 1 40 8z" fill="#7a6bea"/><path d="m49 12 2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc42e"/></svg><svg class="sun" viewBox="0 0 64 64"><g stroke="#ffb01f" stroke-width="5" stroke-linecap="round"><path d="M32 5v7M32 52v7M5 32h7M52 32h7M13 13l5 5M46 46l5 5M13 51l5-5M46 18l5-5"/></g><circle cx="32" cy="32" r="14" fill="#ffc93a"/></svg></button>
+      <button id="soundBtn" class="round mid" type="button" aria-label="Sound"><svg viewBox="0 0 64 64"><path d="M9 24v16h11l15 13V11L20 24z" fill="#46a8ff"/><g fill="none" stroke-width="5" stroke-linecap="round"><path class="on" stroke="#46a8ff" d="M43 23a12 12 0 0 1 0 18M50 15a23 23 0 0 1 0 34"/><path class="off" stroke="#ff5c7a" d="m43 25 14 14M57 25 43 39"/></g></svg></button>
+    </div>
+    <div id="tray" hidden></div>
+    <div id="acts">
+      <button id="offBtn" class="round big" type="button" aria-label="Get off"><canvas width="192" height="192"></canvas></button>
+      <button id="feedBtn" class="round big" type="button" aria-label="Feed"><canvas width="192" height="192"></canvas></button>
+      <button id="jumpBtn" class="round big" type="button" aria-label="Jump"><svg viewBox="0 0 64 64"><path d="M9 52C12 27 26 15 41 21" fill="none" stroke="#33b56a" stroke-width="8" stroke-linecap="round" stroke-dasharray="1 13"/><path d="m36 7 22 17-24 12z" fill="#33b56a" stroke="#33b56a" stroke-width="4" stroke-linejoin="round"/></svg></button>
+      <button id="flyBtn" class="round big" type="button" aria-label="Fly"><svg viewBox="0 0 64 64"><path d="M7 45C6 24 20 9 56 9c1 8-2 13-8 16 3 0 5 0 6 1-2 7-7 10-14 11 2 0 3 1 4 2-5 7-13 9-21 8-5-1-9 1-11 6-2 0-4-3-5-8z" fill="#fff" stroke="#46a8ff" stroke-width="4.5" stroke-linejoin="round"/><path d="M17 40c4-12 14-19 27-21M22 43c4-6 10-10 18-11" fill="none" stroke="#a9d8ff" stroke-width="4" stroke-linecap="round"/></svg></button>
+      <button id="callBtn" class="round big" type="button" aria-label="Call the unicorn"><svg viewBox="0 0 64 64"><path d="M32 8c-11 0-17 8-17 19 0 12-4 15-7 19h48c-3-4-7-7-7-19C49 16 43 8 32 8z" fill="#ffc42e" stroke="#e89b10" stroke-width="3.5" stroke-linejoin="round"/><circle cx="32" cy="52" r="6" fill="#e89b10"/><path d="M24 20c-2 3-2 6-2 10" stroke="#fff3b8" stroke-width="4.5" stroke-linecap="round" fill="none"/><path d="M32 8V4" stroke="#e89b10" stroke-width="5" stroke-linecap="round"/></svg></button>
+      <button id="rideBtn" class="round big" type="button" aria-label="Ride"><canvas width="192" height="192"></canvas></button>
+    </div>
+    <div id="hand" aria-hidden="true"><i></i><svg viewBox="0 0 64 80"><path d="M23 40V13a7 7 0 0 1 14 0v20l14 4c6 2 8 5 7 11l-3 17c-1 6-5 10-11 10H33c-5 0-8-2-11-6L8 51c-4-6 3-12 9-7z" fill="#fff" stroke="#7a5a8c" stroke-width="4" stroke-linejoin="round"/></svg></div>
+  </div>
+
+  <section id="studio" hidden>
+    <div id="tabs" role="tablist"></div>
+    <div id="picks"></div>
+    <div id="done">
+      <button id="diceBtn" class="round mid" type="button" aria-label="Surprise"><svg viewBox="0 0 64 64"><rect x="9" y="9" width="46" height="46" rx="12" fill="#fff" stroke="#ff7fb5" stroke-width="4.5"/><g fill="#ff5c9d"><circle cx="21" cy="21" r="5"/><circle cx="43" cy="21" r="5"/><circle cx="32" cy="32" r="5"/><circle cx="21" cy="43" r="5"/><circle cx="43" cy="43" r="5"/></g></svg></button>
+      <button id="okBtn" type="button" aria-label="Play in the forest"><svg viewBox="0 0 64 64"><path d="m13 34 13 13 26-29" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </div>
+  </section>
+
+  <section id="title">
+    <h1><span>Unicorn</span> <span>Forest</span></h1>
+    <button id="playBtn" type="button" aria-label="Play"><svg viewBox="0 0 64 64"><path d="M22 14v36l30-18z" fill="#fff" stroke="#fff" stroke-width="7" stroke-linejoin="round"/></svg></button>
+  </section>
+
+  <div id="wipe"></div>
+  <div id="problem" hidden><p>This game needs 3D graphics (WebGL) and an internet connection the first time. Please try another browser, or reload the page.</p></div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js" crossorigin="anonymous"></script>
+<script src="js/logic.js"></script>
+<script src="js/kit.js"></script>
+<script src="js/unicorn.js"></script>
+<script src="js/kid.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/forest.js"></script>
+<script src="js/friends.js"></script>
+<script src="js/studio.js"></script>
+<script src="js/play.js"></script>
+</body>
+</html>

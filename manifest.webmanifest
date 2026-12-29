@@ -1,0 +1,16 @@
+{
+  "name": "Unicorn Forest",
+  "short_name": "Unicorn Forest",
+  "description": "Make your own unicorn, then ride it, feed it and fly with it through a green forest.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "background_color": "#bfeed8",
+  "theme_color": "#bfeed8",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
