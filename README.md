@@ -4,7 +4,7 @@ Choose a picture on every launch. **Girl** opens the original Unicorn Forest. **
 
 <img src="img/girl.webp" alt="Girl with a rainbow unicorn" width="240"> <img src="img/boy.webp" alt="Boy with a dragon and dinosaur" width="240">
 
-This branch contains V2. The [published game](https://hamzeh139.github.io/uniqorn/) runs from `gh-pages`. Preview this branch locally with the instructions below.
+[Play Forest Friends](https://hamzeh139.github.io/uniqorn/). GitHub Pages publishes the root of `main`. Preview changes locally with the instructions below.
 
 ## How to play
 
