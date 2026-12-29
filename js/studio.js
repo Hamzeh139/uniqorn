@@ -58,9 +58,31 @@
     self.close = () => { el.studio.hidden = true; queue.length = 0; };
     self.set = d => { design = Object.assign({}, d); mark(); pictures(); };
     function fit() { // the biggest pictures that fit the panel
-      const w = el.picks.clientWidth, h = el.picks.clientHeight; if (!w) return; const rows = TABS.find(t => t[0] === self.tab)[1], dots = rows.filter(p => p === 'body' || p === 'hair').length, dn = dots ? L.count(rows[0]) : 0, pn = rows.filter(p => p !== 'body' && p !== 'hair').map(L.count), pad = 34; let best = [0, 0, 0];
-      for (let dot = dots ? 96 : 0; dot >= (dots ? 40 : 0); dot -= dots ? 4 : 1) for (let pic = 230; pic >= 50; pic -= 6) { const dc = dots ? Math.floor((w - pad + 16) / (dot + 16)) : 1, pc = Math.floor((w - pad + 16) / (pic + 16)); if (dc < 1 || pc < 1) continue; const H = (dots ? Math.ceil(dn / dc) * (dot + 16) : 0) + pn.reduce((s, n) => s + Math.ceil(n / pc) * (pic + 16), 0) + rows.length * 14; if (H <= h - 12) { const v = Math.min(dot || 1e9, 84) * 1.2 + pic; if (v > best[0]) best = [v, dot, pic]; break; } }
-      el.picks.style.setProperty('--dot', (best[1] || 40) + 'px'); el.picks.style.setProperty('--pic', (best[2] || 50) + 'px');
+      const panel = el.picks, gap = parseFloat(getComputedStyle(panel).gap);
+      // CSS uses the same gap between buttons, between rows and for the panel padding.
+      const width = panel.clientWidth - 2 * gap - 1, height = panel.clientHeight - 2 * gap - 1;
+      if (width <= 0 || height <= 0) return;
+      const parts = TABS.find(t => t[0] === self.tab)[1];
+      const dots = parts[0] === 'body' || parts[0] === 'hair' ? L.count(parts[0]) : 0;
+      const counts = parts.slice(dots ? 1 : 0).map(L.count);
+      function rowHeight(count, size) {
+        const columns = Math.floor((width + gap) / (size + gap));
+        return columns ? Math.ceil(count / columns) * (size + gap) - gap : Infinity;
+      }
+      let best = -1, dot = 24, pic = 24;
+      for (let d = dots ? 96 : 0; d >= (dots ? 24 : 0); d -= 2) {
+        const space = height - (dots ? rowHeight(dots, d) : 0) - gap * (parts.length - 1);
+        if (space < 24) continue;
+        for (let p = 230; p >= 24; p -= 2) {
+          if (counts.reduce((sum, n) => sum + rowHeight(n, p), 0) > space) continue;
+          // Prefer a usable minimum for every choice before enlarging the pictures.
+          const score = Math.min(d || p, p, 72) * 5 + d + p;
+          if (score > best) { best = score; dot = d; pic = p; }
+          break;
+        }
+      }
+      panel.style.setProperty('--dot', dot + 'px');
+      panel.style.setProperty('--pic', pic + 'px');
     }
     self.fit = fit;
     function build() {

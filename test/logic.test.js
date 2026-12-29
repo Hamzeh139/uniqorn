@@ -45,3 +45,26 @@ test('a tap finds the ground', () => {
   assert.equal(L.hitGround([0, 6, 0], [0, 1, 0], 100), null);
 });
 test('angles take the short way', () => { assert.ok(Math.abs(L.wrap(6.1) - (6.1 - 2 * Math.PI)) < 1e-9); assert.ok(L.dampAngle(3, -3, 5, 0.1) > 3); });
+
+test('saved progress handles broken data and preserves valid designs and foals', () => {
+  const empty = { design: null, foals: [], mute: false, round: 0 };
+  for (const bad of ['true', '5', '"oops"', 'null', '[]', '{']) {
+    assert.deepEqual(L.readSave(bad), empty);
+  }
+  const save = L.readSave(JSON.stringify({ design: { kid: 2 }, foals: Array(8).fill({ hair: 3 }), mute: true, round: 4 }));
+  assert.equal(save.design.kid, 2);
+  assert.equal(save.foals.length, 5);
+  assert.equal(save.foals[0].hair, 3);
+  assert.equal(save.mute, true);
+  assert.equal(save.round, 4);
+});
+
+test('steering avoids the first trunk in the way, leaving a clear path alone', () => {
+  const p = { x: 0, z: 0, r: 0.62 }, tree = { x: 0, z: 3, r: 0.6 };
+  assert.equal(L.routeAngle(p, 0, 9, []), 0);
+  assert.equal(L.routeAngle(p, 0, 2, [tree]), 0);
+  assert.equal(L.routeAngle(p, 0, 9, [{ ...tree, x: 2 }]), 0);
+  const angle = L.routeAngle(p, 0, 9, [{ ...tree, z: 7 }, tree]);
+  assert.ok(Math.abs(Math.sin(angle)) * 3 > p.r + tree.r);
+  assert.ok(L.routeAngle(p, 0, 9, [{ ...tree, x: 0.4 }]) < 0);
+});

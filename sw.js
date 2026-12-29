@@ -1,14 +1,31 @@
-/* Unicorn Forest: play without internet after the first visit. The newest version from the net always comes first. */
+/* Unicorn Forest: install one complete version, then play it without waiting for the network. */
 'use strict';
-const NAME = 'unicorn-forest-1', THREE = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js';
-const FILES = ['./', 'css/style.css', 'manifest.webmanifest', 'img/icon-192.png', THREE].concat(['logic', 'kit', 'unicorn', 'kid', 'fx', 'audio', 'forest', 'friends', 'studio', 'play'].map(n => 'js/' + n + '.js'));
-self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(NAME).then(c => c.addAll(FILES))); });
-self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('unicorn-forest-') && n !== NAME).map(n => caches.delete(n)))).then(() => self.clients.claim())));
+// Bump VERSION whenever a game file changes. Let open tabs finish on their current version.
+const VERSION = 2, PREFIX = 'unicorn-forest-' + self.registration.scope + ':', NAME = PREFIX + VERSION;
+const FILES = new Set([
+  './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'img/icon-192.png', 'img/icon-512.png',
+  'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js',
+  ...['logic', 'kit', 'unicorn', 'kid', 'fx', 'audio', 'forest', 'friends', 'studio', 'play'].map(n => 'js/' + n + '.js')
+].map(path => new URL(path, self.registration.scope).href));
+
+self.addEventListener('install', e => {
+  const requests = Array.from(FILES, url => new Request(url, { cache: 'reload' }));
+  e.waitUntil(caches.open(NAME).then(cache => cache.addAll(requests)));
+});
+
+async function activate() {
+  for (const name of await caches.keys()) {
+    if (name === 'unicorn-forest-1' || (name.startsWith(PREFIX) && name !== NAME)) await caches.delete(name);
+  }
+  await self.clients.claim();
+}
+self.addEventListener('activate', e => e.waitUntil(activate()));
+
 self.addEventListener('fetch', e => {
-  const u = new URL(e.request.url), mine = u.origin === location.origin || u.href === THREE || /^fonts\.(googleapis|gstatic)\.com$/.test(u.hostname);
-  if (e.request.method !== 'GET' || !mine) return;
-  const get = fetch(e.request).then(r => { if (r.ok) { const copy = r.clone(); caches.open(NAME).then(c => c.put(e.request, copy)); } return r; });
-  // On a slow connection the saved copy is used after four seconds.
-  const saved = () => caches.match(e.request, { ignoreSearch: true });
-  e.respondWith(Promise.race([get, new Promise(r => setTimeout(r, 4000)).then(saved).then(r => r || get)]).catch(() => saved().then(r => r || Response.error())));
+  if (e.request.method !== 'GET') return;
+  const url = new URL(e.request.url);
+  url.search = '';
+  if (!FILES.has(url.href)) return;
+  const saved = caches.open(NAME).then(cache => cache.match(url.href)).catch(() => undefined);
+  e.respondWith(saved.then(response => response || fetch(e.request)));
 });

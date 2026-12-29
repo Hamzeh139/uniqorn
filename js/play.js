@@ -7,10 +7,10 @@
   const K = UF.kit, V = K.V, PI = Math.PI, sin = Math.sin, cos = Math.cos, clamp = L.clamp, lerp = L.lerp, damp = L.damp, KD = UF.KIND, RB = L.RAINBOW;
 
   // ---------------------------------------------------------------- what is remembered
-  const KEY = 'unicorn-forest'; let save = {};
-  try { save = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { save = {}; }
+  const KEY = 'unicorn-forest'; let raw = null;
+  try { raw = localStorage.getItem(KEY); } catch { /* private mode */ }
+  const save = L.readSave(raw);
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode: play on without */ } };
-  save.design = save.design ? L.fixDesign(save.design) : null; save.foals = Array.isArray(save.foals) ? save.foals.slice(0, 5).map(L.fixDesign) : []; save.mute = !!save.mute;
   let design = save.design || Object.assign({}, L.DEFAULT);
 
   // ---------------------------------------------------------------- the stage
@@ -30,10 +30,18 @@
   // ---------------------------------------------------------------- size and quality
   let W = 1, H = 1, ratio = Math.min(window.devicePixelRatio || 1, matchMedia('(pointer: coarse)').matches ? 1.6 : 2), level = 2, slow = 0, frames = 0, strikes = 0;
   function size() {
-    W = game.clientWidth || innerWidth; H = game.clientHeight || innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); cam.aspect = W / H; cam.fov = W < H ? 62 : 50; cam.updateProjectionMatrix(); fx.resize(H * ratio, cam.fov); forest.resize(H * ratio, cam.fov); view(); if (mode === 'studio') studio.fit();
+    W = game.clientWidth || innerWidth; H = game.clientHeight || innerHeight; renderer.setPixelRatio(ratio); renderer.setSize(W, H, false); cam.aspect = W / H; cam.fov = W <= H ? 62 : 50; cam.updateProjectionMatrix(); fx.resize(H * ratio, cam.fov); forest.resize(H * ratio, cam.fov); view(); if (mode === 'studio') studio.fit();
   }
   /** While she designs, the unicorn moves into the free part of the screen. */
-  function view() { if (mode === 'title') { cam.clearViewOffset(); return; } if (mode === 'play') { cam.setViewOffset(W, H, W >= H ? W * 0.05 : 0, 0, W, H); return; } if (W >= H) cam.setViewOffset(W, H, W * 0.235, 0, W, H); else cam.setViewOffset(W, H, 0, H * 0.24, W, H); }
+  let studioDistance = 6.1;
+  function view() {
+    if (mode === 'title') { cam.clearViewOffset(); return; }
+    if (mode === 'play') { cam.setViewOffset(W, H, W > H ? W * 0.05 : 0, 0, W, H); return; }
+    // Match the CSS orientation, including a square viewport and compact controls.
+    const panel = $('studio');
+    studioDistance = W > H ? Math.max(6.1, 3.4 * H / (W - panel.offsetWidth)) : 6.4;
+    cam.setViewOffset(W, H, W > H ? panel.offsetWidth / 2 : 0, W > H ? 0 : panel.offsetHeight / 2, W, H);
+  }
   function pace(dt) { // if the tablet is struggling, draw less before it stutters
     if (dt > 0.2 || document.hidden || mode !== 'play' || studio.waiting()) return; slow += dt; if (++frames < 70) return; const ms = slow / frames * 1000; slow = frames = 0;
     strikes = ms > 25 ? strikes + 1 : 0; // twice in a row, so that one hiccup changes nothing
@@ -69,7 +77,7 @@
   }
   function fly(on) {
     if (!riding || on === flying) return; flying = on; $('flyBtn').classList.toggle('lit', on);
-    if (on) { soft = true; U.air = true; U.vy = 3.5; if (!design.wings) { uni.setWings(2); burst(U, 26); } sound.play('magic'); uni.smile(1.5); } else sound.play('shrink');
+    if (on) { wish = null; soft = true; U.air = true; U.vy = 3.5; if (!design.wings) { uni.setWings(2); burst(U, 26); } sound.play('magic'); uni.smile(1.5); } else sound.play('shrink');
   }
   function jump() { if (!riding) return; if (flying) { U.vy += 4; uni.play('twirl'); sound.play('magic'); burst(U, 14); return; } if (U.air) { if (!uni.acting()) { uni.play('twirl'); sound.play('star'); burst(U, 12); } return; } U.vy = 6.4; U.air = true; sound.play('jump'); fx.puff(KD.star, U.x, U.y + 0.3, U.z, { n: 8, color: RB, size: 0.22, spread: 1.6, up: 1, spin: 5 }); }
   function call() { if (riding) return; kid.wave(1.8); sound.play('bell'); fx.puff(KD.note, C.x, C.y + 1.4, C.z, { n: 4, color: [0xffc42e, 0xff7fb5], size: 0.34, up: 1.2, spread: 0.7, life: 1.4 }); mind.mode = 'come'; if (!wish) wish = { what: 'greet' }; foals.forEach(f => { f.come = 6; }); }
@@ -84,7 +92,8 @@
   function feed(name) {
     if (meal) { sound.play('tick'); return; } closeTray(); sound.play('pop');
     if (!riding && Math.hypot(U.x - C.x, U.z - C.z) > 3.1) { wish = { what: 'feed', name }; mind.mode = 'come'; return; }
-    wish = null; const m = UF.food(name); m.scale.setScalar(1.5); scene.add(m); meal = { name, m, t: 0, bite: 0, from: V(0, 0, 0) }; kid.give(1.3); if (!riding) { mind.mode = 'stay'; mind.t = 3; goal = null; C.sp = 0; }
+    if (!riding) wish = null;
+    const m = UF.food(name); m.scale.setScalar(1.5); scene.add(m); meal = { name, m, t: 0, bite: 0, from: V(0, 0, 0) }; kid.give(1.3); if (!riding) { mind.mode = 'stay'; mind.t = 3; goal = null; C.sp = 0; }
     kid.hand.getWorldPosition(meal.from);
   }
   const mouth = V(0, 0, 0), hv = V(0, 0, 0);
@@ -107,7 +116,7 @@
 
   // ---------------------------------------------------------------- stars, rainbow, party, babies
   const starGeo = K.solid(K.starShape(0.5, 0.56), 0.16, 0.1), beamGeo = new T.CylinderGeometry(0.75, 0.75, 26, 20, 1, true); beamGeo.translate(0, 13, 0);
-  let round = save.round | 0, stars = [], got = 0, party = 0, reset = 0, boom = 0;
+  let round = save.round, stars = [], got = 0, party = 0, reset = 0, boom = 0;
   function sow() {
     stars.forEach(s => { scene.remove(s.o); s.o.traverse(m => m.material && m.material.dispose()); }); got = 0; [...$('stars').children].forEach(s => s.classList.remove('got')); forest.bow.goal.fill(0);
     stars = L.starSpots(100 + round * 17, forest.trees).map((p, i) => { const o = new T.Group(), m = new T.Mesh(starGeo, new T.MeshStandardMaterial({ color: RB[i], roughness: 0.35, emissive: RB[i], emissiveIntensity: 0.35 })), b = new T.Mesh(beamGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(RB[i]) } }, vertexShader: 'varying float y; varying vec3 n,e; void main(){ y=position.y/26.; vec4 m=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; e=-m.xyz; gl_Position=projectionMatrix*m; }', fragmentShader: 'varying float y; varying vec3 n,e; uniform vec3 c; void main(){ float f=pow(abs(dot(normalize(n),normalize(e))),1.6); gl_FragColor=vec4(mix(c,vec3(1.),.35),f*.42*pow(1.-y,1.5));\n#include <colorspace_fragment>\n}' })); m.castShadow = true; o.add(m, b); const y = L.height(p.x, p.z); o.position.set(p.x, y, p.z); scene.add(o); return { x: p.x, z: p.z, y, o, m, b, i, got: 0 }; });
@@ -139,14 +148,21 @@
   // ---------------------------------------------------------------- moving
   let goal = null; // { x, z, hold, star }
   /** Walk e toward a place. top: how fast it may go. stop: how close is there. Returns true on arrival. */
-  function walk(e, tx, tz, top, stop, dt) {
-    const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), want = Math.atan2(dx, dz), off = L.wrap(want - e.yaw);
+  function walk(e, tx, tz, top, stop, dt, direct = false) {
+    const dx = tx - e.x, dz = tz - e.z, d = Math.hypot(dx, dz), want = direct ? Math.atan2(dx, dz) : L.routeAngle(e, dx, dz, forest.solids), off = L.wrap(want - e.yaw);
     if (d < stop) { e.sp = damp(e.sp, 0, 8, dt); e.turn = 0; return true; }
     const v = Math.min(top, 0.7 + (d - stop) * 2.1) * Math.max(0.22, cos(off)); e.sp = damp(e.sp, v, e.sp > v ? 6 : 3.2, dt); const rate = lerp(6.5, 3.4, clamp(e.sp / 10, 0, 1)); e.turn = clamp(off * 1.4, -1, 1); e.yaw += clamp(off, -1, 1) * (1 - Math.exp(-rate * dt)) * (Math.abs(off) > 1 ? 1.5 : 1); return false;
   }
   function move(e, dt, high) {
     e.x += sin(e.yaw) * e.sp * dt; e.z += cos(e.yaw) * e.sp * dt;
-    for (const s of forest.solids) { const dx = e.x - s.x, dz = e.z - s.z, r = s.r + e.r; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 0.01; if (d < r && e.y < L.height(s.x, s.z) + s.top - 1) { e.x = s.x + dx / d * r; e.z = s.z + dz / d * r; } }
+    for (const s of forest.solids) { const dx = e.x - s.x, dz = e.z - s.z, r = s.r + e.r; if (Math.abs(dx) > r || Math.abs(dz) > r) continue; const d = Math.hypot(dx, dz) || 0.01; if (d < r && e.y < L.height(s.x, s.z) + s.top - 1) { e.x = s.x + dx / d * r; e.z = s.z + dz / d * r;
+        // A destination inside a solid trunk is reached at its surface.
+        if (e === lead() && goal && !goal.hold && Math.hypot(goal.x - s.x, goal.z - s.z) <= r) {
+          goal = null;
+          e.sp = 0;
+        }
+      }
+    }
     const d = Math.hypot(e.x, e.z); if (d > L.EDGE) { e.x *= L.EDGE / d; e.z *= L.EDGE / d; }
     const g = L.height(e.x, e.z); let a = g;
     if (high) { const w = g + 8.6; e.vy = damp(e.vy, clamp((w - e.y) * 1.3, -4, 5.5), 3, dt); e.y += e.vy * dt; e.air = true; }
@@ -168,13 +184,26 @@
   // ---------------------------------------------------------------- the unicorn on its own
   function wander(dt) {
     const d = Math.hypot(C.x - U.x, C.z - U.z); let look = null, rest = false, graze = false; const toKid = () => { const a = L.wrap(Math.atan2(C.x - U.x, C.z - U.z) - U.yaw); return { y: a, x: 0.12 }; };
+    // Catch up early enough to step out of the camera's way.
+    if (d > 7 && mind.mode !== 'come' && mind.mode !== 'follow' && !meal) mind.mode = 'follow';
     mind.t -= dt; const sleepy = forest.isNight() && idle > 9 && d < 14 && !wish;
     if (mind.mode === 'come') {
-      if (walk(U, C.x, C.z, d > 5 ? 11 : 5, 2.0, dt) || d < 2.1) { U.sp = damp(U.sp, 0, 10, dt); const w = wish; wish = null; mind.mode = 'stay'; mind.t = 4; if (!w || w.what === 'greet') { if (w) { uni.play('rear', true); sound.play('whinny'); hearts(12); } } else if (w.what === 'ride') getOn(); else if (w.what === 'feed') feed(w.name); }
-    } else if (mind.mode === 'stay') { U.sp = damp(U.sp, 0, 8, dt); look = toKid(); if (d < 4 && Math.abs(look.y) > 0.7) U.yaw = L.dampAngle(U.yaw, U.yaw + look.y, 2.4, dt); if (mind.t < 0 && !meal && !mount) { mind.mode = 'idle'; mind.t = 1; } if (d > 9) mind.mode = 'follow'; }
-    else if (mind.mode === 'follow') { if (walk(U, C.x, C.z, d > 12 ? 9 : 4.6, 3.6, dt)) { mind.mode = 'idle'; mind.t = 2; } }
-    else if (mind.mode === 'wander') { if (walk(U, mind.x, mind.z, 2, 0.5, dt) || mind.t < 0) { mind.mode = Math.random() < 0.6 ? 'graze' : 'idle'; mind.t = 3 + Math.random() * 3; } if (d > 11) mind.mode = 'follow'; }
-    else { U.sp = damp(U.sp, 0, 8, dt); graze = mind.mode === 'graze' && !sleepy; rest = sleepy; if (!graze) look = d < 9 ? toKid() : null; if (look && Math.abs(look.y) > 1.5) look = null; if (d > 11) mind.mode = 'follow'; else if (mind.t < 0 && !rest) { const a = Math.random() * 6.28, q = 2.5 + Math.random() * 3.5; mind.x = C.x + cos(a) * q; mind.z = C.z + sin(a) * q; mind.mode = 'wander'; mind.t = 6; } }
+      if (walk(U, C.x, C.z, d > 5 ? 11 : 5, 2.0, dt) || d < 2.1) { U.sp = damp(U.sp, 0, 10, dt);
+        // Wait quietly for landing instead of reissuing the ride request every frame.
+        if (U.air && wish && wish.what === 'ride') return { look: toKid() };
+        const w = wish; wish = null; mind.mode = 'stay'; mind.t = 4; if (!w || w.what === 'greet') { if (w) { uni.play('rear', true); sound.play('whinny'); hearts(12); } } else if (w.what === 'ride') getOn(); else if (w.what === 'feed') feed(w.name); }
+    } else if (mind.mode === 'stay') { U.sp = damp(U.sp, 0, 8, dt); look = toKid(); if (d < 4 && Math.abs(look.y) > 0.7) U.yaw = L.dampAngle(U.yaw, U.yaw + look.y, 2.4, dt); if (mind.t < 0 && !meal && !mount) { mind.mode = 'idle'; mind.t = 1; } }
+    else if (mind.mode === 'follow') {
+      // Stop beside the child. Stopping directly behind her fills the camera with the unicorn.
+      const x = 2.2 * cos(camYaw), z = -2.2 * sin(camYaw);
+      const side = Math.hypot(C.x + x, C.z + z) > L.EDGE ? -1 : 1;
+      const tx = C.x + side * x + sin(camYaw), tz = C.z + side * z + cos(camYaw);
+      if (walk(U, tx, tz, d > 12 ? 9 : 5.5, d < 3.5 ? 1.3 : 0.8, dt)) {
+        mind.mode = 'idle'; mind.t = 2;
+      }
+    }
+    else if (mind.mode === 'wander') { if (walk(U, mind.x, mind.z, 2, 0.5, dt) || mind.t < 0) { mind.mode = Math.random() < 0.6 ? 'graze' : 'idle'; mind.t = 3 + Math.random() * 3; } }
+    else { U.sp = damp(U.sp, 0, 8, dt); graze = mind.mode === 'graze' && !sleepy; rest = sleepy; if (!graze) look = d < 9 ? toKid() : null; if (look && Math.abs(look.y) > 1.5) look = null; if (mind.t < 0 && !rest) { const a = Math.random() * 6.28, q = 2.5 + Math.random() * 3.5; mind.x = C.x + cos(a) * q; mind.z = C.z + sin(a) * q; mind.mode = 'wander'; mind.t = 6; } }
     return { look, rest, graze };
   }
   function babies(dt) {
@@ -217,7 +246,7 @@
   });
   addEventListener('pointermove', e => { if (!press || e.pointerId !== press.id) return; press.x = e.clientX; press.y = e.clientY; if (mode === 'studio' && press.spin !== undefined) spin = press.spin + (press.x - press.sx) * 0.012; });
   const lift = e => { if (!press || e.pointerId !== press.id) return; if (mode === 'studio' && Math.abs(press.x - press.sx) < 8 && e.type === 'pointerup') pet(); if (goal && goal.hold) goal = null; press = null; };
-  addEventListener('pointerup', lift); addEventListener('pointercancel', lift);
+  addEventListener('pointerup', lift); addEventListener('pointercancel', lift); canvas.addEventListener('lostpointercapture', lift);
   // Browsers count a touch as consent only when the finger leaves the glass.
   let asked = false; for (const n of ['pointerup', 'touchend', 'click']) addEventListener(n, () => { sound.wake(); if (!asked && mode !== 'title') { asked = true; big(); } }, true);
   ['contextmenu', 'gesturestart', 'dblclick', 'selectstart', 'dragstart'].forEach(n => document.addEventListener(n, e => e.preventDefault()));
@@ -226,15 +255,26 @@
   /** Buttons answer when touched. A keyboard's Enter works as well. */
   const press1 = (id, f) => { const b = $(id); const go = () => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 160); sound.wake(); idle = 0; f(); }; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(); }); b.addEventListener('click', e => { if (e.detail === 0) go(); }); };
   press1('rideBtn', getOn); press1('offBtn', getOff); press1('callBtn', call); press1('feedBtn', tray); press1('jumpBtn', jump); press1('flyBtn', () => fly(!flying)); press1('playBtn', start); press1('okBtn', finish);
+  press1('guideBtn', () => {
+    const star = nearest();
+    if (!star || party) return;
+    closeTray(); hint(false); everTapped = true;
+    touch({ star }); sound.play('tick');
+  });
   press1('paintBtn', () => design1()); press1('diceBtn', () => { const d = L.surprise(Math.random, design); dress(d); studio.set(d); sound.play('magic'); uni.play('twirl', true); burst(U, 34); });
   press1('skyBtn', () => { const n = !forest.isNight(); forest.setNight(n); sound.night(n); sound.play(n ? 'moon' : 'sun'); game.classList.toggle('night', n); });
   press1('soundBtn', () => { save.mute = !save.mute; sound.mute(save.mute); game.classList.toggle('mute', save.mute); keep(); sound.play('pop'); });
   $('tray').addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (!b) return; e.preventDefault(); idle = 0; feed(b.dataset.food); }); $('tray').addEventListener('click', e => { const b = e.target.closest('button'); if (b && e.detail === 0) feed(b.dataset.food); });
-  const keys = new Set(); addEventListener('keydown', e => { if (e.repeat) return; keys.add(e.code); if (mode !== 'play') return; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; (({ Space: jump, KeyE: () => riding ? getOff() : getOn(), KeyF: () => fly(!flying), KeyC: call })[e.code] || (() => {}))(); }); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => keys.clear());
-  function steering() { // a held finger, or arrow keys
+  const keys = new Set(); addEventListener('keydown', e => { if (e.repeat) return; keys.add(e.code); if (mode !== 'play') return; if (e.target.tagName === 'BUTTON' && (e.code === 'Space' || e.code === 'Enter')) return; (({ Space: jump, KeyE: () => riding ? getOff() : getOn(), KeyF: () => fly(!flying), KeyC: call })[e.code] || (() => {}))(); }); addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', releaseControls);
+  function releaseControls() {
+    keys.clear();
+    press = null;
+    if (goal && goal.hold) goal = null;
+  }
+  function steering(dt) { // a held finger, or arrow keys
     const kx = (keys.has('ArrowRight') || keys.has('KeyD') ? 1 : 0) - (keys.has('ArrowLeft') || keys.has('KeyA') ? 1 : 0), ky = (keys.has('ArrowUp') || keys.has('KeyW') ? 1 : 0) - (keys.has('ArrowDown') || keys.has('KeyS') ? 1 : 0), p = lead();
     if (kx || ky) { const a = camYaw + Math.atan2(-kx, ky), q = keys.has('ShiftLeft') ? 9 : 5; goal = { x: p.x + sin(a) * q, z: p.z + cos(a) * q, hold: true, key: true }; idle = 0; hint(false); return; } if (goal && goal.key) goal = null;
-    if (!press || mode !== 'play') return; press.t += 1; const moved = Math.hypot(press.x - press.sx, press.y - press.sy) > 34; if (press.w && !moved) return; if (press.t < 12 && !moved) return; idle = 0; const g = ground(press.x, press.y); goal = Math.hypot(g[0] - p.x, g[1] - p.z) > 1.1 ? { x: g[0], z: g[1], hold: true } : null;
+    if (!press || mode !== 'play') return; press.t += dt; const moved = Math.hypot(press.x - press.sx, press.y - press.sy) > 34; if (press.w && !moved) return; if (press.t < 0.2 && !moved) return; idle = 0; const g = ground(press.x, press.y); goal = Math.hypot(g[0] - p.x, g[1] - p.z) > 1.1 ? { x: g[0], z: g[1], hold: true } : null;
   }
 
   // ---------------------------------------------------------------- from one screen to the next
@@ -243,7 +283,7 @@
   function big() { // the whole screen, on tablets and phones
     if (!matchMedia('(pointer: coarse)').matches || document.fullscreenElement) return; const d = document.documentElement; if (d.requestFullscreen) d.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
   function start() { if (mode !== 'title') return; sound.wake(); sound.play('magic'); if (save.design) wipe(enter); else design1(); }
-  function design1() { if (mode === 'studio') return; closeTray(); goal = press = null; wipe(() => { goal = press = null; fly(false); riding = false; mount = null; wish = null; meal && scene.remove(meal.m); meal = null; power.cupcake = 0; uni.size = 1; mode = 'studio'; $('title').hidden = true; if (uni.wingKind !== design.wings) uni.setWings(design.wings); U.y = L.height(U.x, U.z); U.air = false; U.sp = 0; U.slope = 0; spin = 0.6; classes(); view(); seat(false); studio.open(design, 'body'); }); }
+  function design1() { if (mode === 'studio') return; closeTray(); goal = press = null; wipe(() => { goal = press = null; fly(false); soft = false; riding = false; mount = null; wish = null; meal && scene.remove(meal.m); meal = null; power.cupcake = 0; uni.size = 1; mode = 'studio'; $('title').hidden = true; if (uni.wingKind !== design.wings) uni.setWings(design.wings); U.y = L.height(U.x, U.z); U.air = false; U.sp = 0; U.slope = 0; spin = 0.6; classes(); seat(false); studio.open(design, 'body'); view(); }); }
   function finish() { if (mode !== 'studio') return; remember(); sound.play('star'); wipe(() => { studio.close(); enter(); }); }
   function enter() { mode = 'play'; $('title').hidden = true; view(); seat(false); riding = false; press = goal = null; C.x = U.x; C.z = U.z; C.sp = 0; C.yaw = camYaw = 0; U.x += 1.5; U.z += 2.5; const e = Math.hypot(U.x, U.z); if (e > L.EDGE) { U.x *= L.EDGE / e; U.z *= L.EDGE / e; } U.yaw = PI + 0.75; U.y = L.height(U.x, U.z); C.y = L.height(C.x, C.z); C.air = false; mind.mode = 'stay'; mind.t = 4; classes(); buttons(); idle = 0; setCam(1); kid.wave(1.5); if (!stars.length) sow(); if (!foals.length) save.foals.forEach(d => baby(false, d)); if (!everRode) $('rideBtn').classList.add('call-me'); }
 
@@ -251,15 +291,27 @@
   let hand = false; function hint(on) { hand = on; $('hand').classList.toggle('on', on); }
   function helping() { if (mode !== 'play') { if (hand) hint(false); return; } if (!hand && ((!everTapped && idle > 2.2) || idle > 24) && !meal && !party && !(forest.isNight() && idle > 9)) hint(true); if (!hand) return; const p = lead(), a = camYaw - 0.5, x = p.x + sin(a) * 4.5, z = p.z + cos(a) * 4.5; pr.set(x, L.height(x, z), z).project(cam); $('hand').style.transform = `translate(${((pr.x + 1) / 2 * W).toFixed(1)}px, ${((1 - pr.y) / 2 * H).toFixed(1)}px)`; }
 
+  // A child cannot rotate the camera. Keep the butterfly tappable when it flies out of view.
+  const guideBtn = $('guideBtn');
+  function guideHint() {
+    if (mode !== 'play' || party || !$('tray').hidden) { if (!guideBtn.hidden) guideBtn.hidden = true; return; }
+    pr.copy(friends.guide).project(cam);
+    const behind = pr.z > 1 || pr.z < -1;
+    const visible = !behind && Math.abs(pr.x) < 1 - 36 / W && Math.abs(pr.y) < 1 - 36 / H;
+    if (guideBtn.hidden !== visible) guideBtn.hidden = visible;
+    if (!visible) guideBtn.classList.toggle('left', behind ? pr.x > 0 : pr.x < 0);
+  }
+
   // ---------------------------------------------------------------- camera
   let camYaw = 0, camDist = 7, camUp = 2.6, focus = V(0, 1, 0); const eye = V(0, 0, 0), at = V(0, 0, 0), hole = new T.Vector4(0, 0, 0, 1);
   function setCam(dt) {
     const tall = clamp(1.25 / cam.aspect, 1, 1.45);
-    if (mode === 'title' || mode === 'studio') { const s = mode === 'studio', t = uni.spec.tall, a = U.yaw + (s ? spin : 0.75 + sin(clock * 0.25) * 0.35), kidTab = s && tab === 'kid', r = (s ? (tab === 'hair' || tab === 'horn' ? 0.86 : 1) * (kidTab ? 1.15 : 1) * (cam.aspect < 1 ? 5.4 : 6.1) : 6.4) * lerp(1, t / 2.3, 0.7) * (s ? 1 : tall), y = U.y + t * (kidTab ? 0.56 : 0.47); camDist = damp(camDist, r, 5, dt); at.set(U.x, y + (s ? 0 : 0.12), U.z); cam.position.set(U.x + sin(a) * camDist, y + 0.75, U.z + cos(a) * camDist); cam.lookAt(at); hole.set(0, 0, 0, 1); focus.set(U.x, y, U.z); return; }
+    if (mode === 'title' || mode === 'studio') { const s = mode === 'studio', t = uni.spec.tall, a = U.yaw + (s ? spin : 0.75 + sin(clock * 0.25) * 0.35), kidTab = s && tab === 'kid', r = (s ? (kidTab ? 1.15 : 1) * studioDistance : 6.4) * lerp(1, t / 2.3, 0.7) * (s ? 1 : tall), y = U.y + t * (kidTab ? 0.56 : 0.47); camDist = damp(camDist, r, 5, dt); at.set(U.x, y + (s ? 0 : 0.12), U.z); cam.position.set(U.x + sin(a) * camDist, y + 0.75, U.z + cos(a) * camDist); cam.lookAt(at); hole.set(0, 0, 0, 1); focus.set(U.x, y, U.z); return; }
     const p = lead(), v = clamp(p.sp / 10, 0, 1), big = riding ? uni.size : 1, r = (riding ? 7.0 + v * 1.4 + (flying ? 2.4 : 0) : 5.6) * lerp(1, big, 0.62) * tall, u = (riding ? 2.35 + (flying ? 1.1 : 0) : 1.75) * lerp(1, big, 0.6);
     if (party > 0.9 && party < 9.5) camYaw = L.dampAngle(camYaw, 0, 1.4, dt); else if (meal && meal.t < 2.2) camYaw = L.dampAngle(camYaw, riding ? U.yaw + 2.35 : C.yaw + 0.8, 3.2, dt); else if (riding && !goal && backT > 0) { backT -= dt; camYaw = L.dampAngle(camYaw, U.yaw, 2.6, dt); } else if (p.sp > 0.4) camYaw = L.dampAngle(camYaw, p.yaw, (press ? 1.05 : 1.5) * clamp(p.sp / 3, 0.2, 1), dt);
     camDist = damp(camDist, r, 2.4, dt); camUp = damp(camUp, u, 2.4, dt); const k = dt >= 1 ? 1 : 1 - Math.exp(-9 * dt), ky = dt >= 1 ? 1 : 1 - Math.exp(-(p.air ? 5 : 9) * dt); if (dt >= 1) { camDist = r; camUp = u; } focus.x += (p.x - focus.x) * k; focus.z += (p.z - focus.z) * k; focus.y += (p.y + (riding ? 1.45 * lerp(1, big, 0.7) : 0.95) - focus.y) * ky;
     eye.set(focus.x - sin(camYaw) * camDist, focus.y + camUp, focus.z - cos(camYaw) * camDist); eye.y = Math.max(eye.y, L.height(eye.x, eye.z) + 0.9); cam.position.copy(eye); at.set(focus.x + sin(camYaw) * 2.2, focus.y + 0.35 + (party > 0.9 && party < 9.5 ? 1.2 : 0), focus.z + cos(camYaw) * 2.2); cam.lookAt(at);
+    cam.updateMatrixWorld();
     pr.copy(focus).project(cam); hole.set((pr.x + 1) / 2 * W * ratio, (pr.y + 1) / 2 * H * ratio, eye.distanceTo(focus), H * ratio);
   }
 
@@ -269,9 +321,9 @@
     clock += dt; K.time.value = clock; idle += dt; for (const k in power) power[k] = Math.max(0, power[k] - dt); uni.size = damp(uni.size, power.cupcake > 0 ? 1.95 : 1, 4, dt); if (kidOn) kid.group.scale.setScalar(1 / uni.size); if (power.cupcake > 0 && power.cupcake - dt <= 0) sound.play('shrink');
     let m = {};
     if (mode === 'play') {
-      steering(); const p = lead();
+      steering(dt); const p = lead();
       if (mount) { mount.t += dt * 2.1; const a = Math.min(1, mount.t), s = uni.seat(); hv.set(0, s.y + 0.0, s.z); s.bone.localToWorld(hv); C.x = lerp(mount.x, hv.x, a); C.z = lerp(mount.z, hv.z, a); C.y = lerp(mount.y, hv.y, a) + sin(a * PI) * 0.7; C.yaw = L.dampAngle(C.yaw, U.yaw, 8, dt); place(C); if (a >= 1) mounted(); }
-      else if (goal && !meal || goal && riding) { const d = Math.hypot(goal.x - p.x, goal.z - p.z), fast = power.carrot > 0 ? 1.55 : 1; let top = riding ? (d < 3.2 ? 2.4 : d < 7.5 ? 5.4 : 9.6) * fast : (d < 4 ? 2.3 : 4.1); if (flying) top = Math.max(top, 6.5); if (walk(p, goal.x, goal.z, top, goal.hold ? 0.5 : 0.45, dt)) { if (!goal.hold) goal = null; } }
+      else if (goal && !meal || goal && riding) { const d = Math.hypot(goal.x - p.x, goal.z - p.z), fast = power.carrot > 0 ? 1.55 : 1; let top = riding ? (d < 3.2 ? 2.4 : d < 7.5 ? 5.4 : 9.6) * fast : (d < 4 ? 2.3 : 4.1); if (flying) top = Math.max(top, 6.5); if (walk(p, goal.x, goal.z, top, goal.hold ? 0.5 : 0.45, dt, goal.hold || flying)) { if (!goal.hold) goal = null; } }
       else { p.sp = damp(p.sp, flying ? 1.1 : 0, flying ? 1.5 : 5, dt); p.turn = 0; }
       if (!riding && !mount) { const l = move(C, dt); if (l) sound.play('step'); mushrooms(C); ponds(C, false); place(C); step += C.sp * dt; if (step > 0.95 && !C.air) { step = 0; sound.play('step'); } m = wander(dt); } else if (mount) m = { look: { x: 0, y: 0.5 } };
       const l = move(U, dt, flying && riding); if (l === 'land') { sound.play('hoof'); if (soft && !flying) { if (!design.wings) { uni.setWings(0); burst(U, 14); } soft = false; } fx.puff(KD.dot, U.x, U.y + 0.1, U.z, { n: 10, color: 0xf3ead2, size: 0.35, spread: 2, up: 0.5, life: 0.6 }); if (wish && wish.what === 'off') getOff(); }
@@ -284,16 +336,16 @@
     } else { place(U); if ((breath -= dt) < 0) { breath = 5 + Math.random() * 4; uni.play(['nod', 'rear', 'shake'][Math.floor(Math.random() * 3)]); } friends.update(dt, { x: U.x, z: U.z, y: U.y, slow: false }, null, forest.night); m.look = { x: 0.05, y: mode === 'studio' ? clamp(L.wrap(spin), -0.8, 0.8) : 0.6 }; }
     m.speed = mode === 'play' ? U.sp : 0; m.fly = flying && riding; m.air = U.air && !m.fly; uni.update(dt, m); uni.glow(lerp(0.12, 1.5, forest.night)); fx.rainbow(dt, power.lolly > 0 && U.sp > 0.8, U.x - sin(U.yaw) * 0.7 * uni.size, U.y + 0.35 * uni.size, U.z - cos(U.yaw) * 0.7 * uni.size, U.yaw);
     kid.update(dt, { speed: kidOn ? U.sp : C.sp, ride: kidOn, gallop: kidOn ? uni.gait().gallop * (U.air ? 0 : 1) : 0, air: !kidOn && (C.air || !!mount), fly: kidOn && flying });
-    setCam(dt); forest.update(dt, focus.x, focus.z, hole); fx.update(dt); sound.update(dt); helping(); studio.update();
+    setCam(dt); guideHint(); forest.update(dt, focus.x, focus.z, hole); fx.update(dt); sound.update(dt); helping(); studio.update();
   }
   let last = 0; function frame(now) { requestAnimationFrame(frame); const dt = Math.min(0.05, (now - last) / 1000 || 0.016), real = (now - last) / 1000; last = now; if (UF.hold) return; pace(real); tick(dt); renderer.render(scene, cam); }
 
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.sleep(); press = null; if (goal && goal.hold) goal = null; } else if (mode !== 'title') sound.wake(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.sleep(); releaseControls(); } else if (mode !== 'title') sound.wake(); });
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   addEventListener('resize', size); if (window.ResizeObserver) new ResizeObserver(size).observe(game);
   // first picture: she sits on her unicorn
   U.y = L.height(U.x, U.z); C.y = L.height(C.x, C.z); size(); seat(true); setCam(1); classes(); requestAnimationFrame(t => { last = t; frame(t); game.classList.remove('loading'); });
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
   /** For the tests. */
   UF.game = { U, C, uni, kid, foals, forest, friends, studio, power, renderer, cam, sound, stars: () => stars, tick, call, getOn, getOff, feed, fly, jump, go: (x, z) => { goal = { x, z }; }, draw: () => renderer.render(scene, cam), screen: (x, y, z) => { const p = V(x, y, z).project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H]; }, state: () => ({ mode, riding, flying, got, party, foals: foals.length, design, mind: mind.mode, wish: wish && wish.what, meal: meal && meal.name, goal: !!goal, camYaw, ratio, level, apples: apples.length, idle, kidOn }) };

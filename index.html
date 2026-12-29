@@ -23,7 +23,7 @@
 <link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&display=swap">
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -37,6 +37,15 @@
       <button id="skyBtn" class="round mid" type="button" aria-label="Day or night"><svg class="moon" viewBox="0 0 64 64"><path d="M40 8a25 25 0 1 0 17 34A21 21 0 0 1 40 8z" fill="#7a6bea"/><path d="m49 12 2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#ffc42e"/></svg><svg class="sun" viewBox="0 0 64 64"><g stroke="#ffb01f" stroke-width="5" stroke-linecap="round"><path d="M32 5v7M32 52v7M5 32h7M52 32h7M13 13l5 5M46 46l5 5M13 51l5-5M46 18l5-5"/></g><circle cx="32" cy="32" r="14" fill="#ffc93a"/></svg></button>
       <button id="soundBtn" class="round mid" type="button" aria-label="Sound"><svg viewBox="0 0 64 64"><path d="M9 24v16h11l15 13V11L20 24z" fill="#46a8ff"/><g fill="none" stroke-width="5" stroke-linecap="round"><path class="on" stroke="#46a8ff" d="M43 23a12 12 0 0 1 0 18M50 15a23 23 0 0 1 0 34"/><path class="off" stroke="#ff5c7a" d="m43 25 14 14M57 25 43 39"/></g></svg></button>
     </div>
+    <button id="guideBtn" hidden type="button" class="round mid" aria-label="Follow the golden butterfly">
+      <svg viewBox="0 0 64 64" aria-hidden="true">
+        <g stroke="#d88714" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M32 33C18 3 1 8 6 24q2 9 12 11C2 51 24 61 32 40 40 61 62 51 46 35q10-2 12-11C63 8 46 3 32 33Z" fill="#ffdb37"/>
+          <path d="M32 44V29Q32 20 26 18M32 29Q32 20 38 18" fill="none"/>
+        </g>
+        <path d="M14 20l9 8M50 20l-9 8" stroke="white" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </button>
     <div id="tray" hidden></div>
     <div id="acts">
       <button id="offBtn" class="round big" type="button" aria-label="Get off"><canvas width="192" height="192"></canvas></button>

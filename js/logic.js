@@ -86,6 +86,24 @@
     return out;
   };
 
+  // Aim just outside the nearest trunk on an automatic walk. Recheck as the target moves.
+  L.routeAngle = (p, dx, dz, solids) => {
+    const heading = Math.atan2(dx, dz), distance = Math.hypot(dx, dz);
+    if (!distance) return heading;
+    const ux = dx / distance, uz = dz / distance;
+    let nearest = distance, angle = heading;
+    for (const s of solids) {
+      const x = s.x - p.x, z = s.z - p.z, along = x * ux + z * uz;
+      if (along <= 0 || along >= nearest) continue;
+      const side = x * uz - z * ux, clearance = p.r + s.r;
+      if (Math.abs(side) >= clearance || Math.hypot(dx - x, dz - z) < clearance) continue;
+      nearest = along;
+      const tangent = Math.asin(Math.min(1, (clearance + 0.35) / Math.hypot(x, z)));
+      angle = Math.atan2(x, z) + (side > 0 ? -tangent : tangent);
+    }
+    return angle;
+  };
+
   /** Seven open places for the stars, well spread, the first ones close to the middle. */
   L.starSpots = (seed, trees) => {
     const r = L.rng(seed), out = [];
@@ -119,6 +137,18 @@
   /** Whatever was saved, or damaged, comes back as a design that can be drawn. */
   L.fixDesign = d => { const o = {}; for (const k in L.DEFAULT) { const v = d && d[k]; o[k] = Number.isInteger(v) && v >= 0 && v < L.count(k) ? v : L.DEFAULT[k]; } return o; };
   L.surprise = (r, old) => { const o = {}; for (const k in L.DEFAULT) o[k] = Math.floor(r() * L.count(k)); if (old) { o.kid = old.kid; if (o.body === old.body) o.body = (o.body + 1) % L.count('body'); if (o.hair === old.hair) o.hair = (o.hair + 1) % L.count('hair'); } return o; };
+
+  L.readSave = raw => {
+    let data;
+    try { data = JSON.parse(raw); } catch { data = null; }
+    if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
+    return {
+      design: data.design ? L.fixDesign(data.design) : null,
+      foals: Array.isArray(data.foals) ? data.foals.slice(0, 5).map(L.fixDesign) : [],
+      mute: !!data.mute,
+      round: Number.isSafeInteger(data.round) && data.round >= 0 ? data.round : 0
+    };
+  };
 
   L.FOODS = ['apple', 'carrot', 'cupcake', 'melon', 'lolly'];
   L.RAINBOW = [0xff4d6d, 0xff9a3d, 0xffdf3f, 0x5fd365, 0x3fb2ff, 0x5b6cff, 0xa863ff];

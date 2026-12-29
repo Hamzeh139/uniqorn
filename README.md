@@ -16,7 +16,7 @@ and flies with it through a green forest full of flowers. No reading, no ads, no
 - **Paint palette**: colours (rainbow too), hair, horn, pattern, hats, wings, and the child.
 - **Moon**: night. Wait a little and the unicorn falls asleep.
 - Walk through a **colour pond** and the hair changes colour.
-- Follow the **golden butterfly** to the stars. Seven stars paint a second rainbow and bring a **baby unicorn**.
+- Follow the **golden butterfly** to the stars. If it flies out of sight, tap its picture at the edge of the screen. Seven stars paint a second rainbow and bring a **baby unicorn**.
 - Tap everything: the unicorn, bunnies, ducks, mushrooms, the apple tree.
 
 On a computer: click, or arrow keys, `Space` jump, `E` on and off, `F` fly, `C` call.
@@ -30,11 +30,15 @@ On a computer: click, or arrow keys, `Space` jump, `E` on and off, `F` fly, `C` 
 ## For developers
 
 Plain HTML, CSS and JavaScript with Three.js r159, no build step, built the same way as
-[OUTRUN LIGHT](https://github.com/Hamzeh139/OUTRUN-LIGHT). Every model and sound is made in code. The design is in [PLAN.md](PLAN.md).
+[OUTRUN LIGHT](https://github.com/Hamzeh139/OUTRUN-LIGHT). Every model and sound is made in code. The original design is in [PLAN.md](PLAN.md). See the [V2 proposal](PLAN_V2.md) for the next milestones.
 
 ```bash
 python3 -m http.server 8000   # then open http://localhost:8000
 node --test                   # the rules: land, ponds, trees, stars, designs
 ```
+
+For gameplay checks, use a fresh browser profile with an empty localhost save. Open the game at 800 × 600, wait for the title screen, then run [checks/gameplay.js](checks/gameplay.js) in the console. The script uses the game save slot and returns an empty array on success.
+
+The offline worker caches a complete release. During local development use the browser's service worker bypass to see changes immediately. Bump `VERSION` in `sw.js` for each release. After the update downloads, close all game tabs and reopen to use the new cache.
 
 The page is served from the `gh-pages` branch. To publish a change: `git push origin main main:gh-pages`.
