@@ -43,9 +43,12 @@ async function install(fetch) {
 test('both entry points, scripts, style and installed icons work offline under a Pages subdirectory', async () => {
   const { load } = await install(async () => { throw Error('offline'); });
   const scripts = [...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+  const choices = [...read('index.html').matchAll(/<img src="([^"]+)"/g)].map(m => m[1]);
+  assert.equal(choices.length, 2);
   const icons = JSON.parse(read('manifest.webmanifest')).icons.map(i => i.src);
-  for (const path of ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', ...scripts, ...icons]) {
+  for (const path of ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', ...scripts, ...icons, ...choices]) {
     assert.equal((await load(path))?.ok, true, path);
+    if (path !== './' && !path.startsWith('https:')) assert.ok(fs.existsSync(__dirname + '/../' + path), path);
   }
 });
 

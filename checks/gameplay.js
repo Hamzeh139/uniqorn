@@ -1,10 +1,15 @@
 // Run in the console of a fresh, disposable localhost profile. Exercises the actual game loop.
-// Uses the local save slot. Returns a list of failures, or [] on success.
-(async () => {
+// Run once per world from the chooser. Change 'girl' on the final line to 'boy' for dragons.
+// Uses that world's local save slot. Returns a list of failures, or [] on success.
+(async player => {
   'use strict';
-  if (!['127.0.0.1', 'localhost'].includes(location.hostname) || localStorage.getItem('unicorn-forest')) {
+  if (!['127.0.0.1', 'localhost'].includes(location.hostname) || UF.game || localStorage.getItem(UF.logic.PLAYERS[player].key)) {
     throw Error('Use a fresh localhost profile with an empty game save.');
   }
+  UF.hold = true;
+  document.querySelector('[data-player="' + player + '"]').click();
+  await new Promise(resolve => setTimeout(resolve, 400));
+  await new Promise(resolve => requestAnimationFrame(resolve));
   const g = UF.game, { U, C } = g, L = UF.logic, errors = [];
   const check = (condition, message) => { if (!condition) errors.push(message); };
   const advance = (frames, hz = 60) => { for (let i = 0; i < frames; i++) g.tick(1 / hz); };
@@ -19,15 +24,22 @@
   }));
   const play = g.sound.play;
   let bells = 0;
-  UF.hold = true;
   g.sound.play = name => { if (name === 'bell') bells++; };
   try {
-    await click('playBtn');
+    check(g.player === player && g.state().design.kid === L.PLAYERS[player].design.kid, 'Chosen player');
+    check(!!g.dinosaurs === (player === 'boy'), 'Dinosaurs only in the dragon world');
     check(g.state().mode === 'studio', 'First play opens designer');
     await click('okBtn');
     check(g.state().mode === 'play', 'Designer enters forest');
     advance(3);
     g.draw();
+    if (g.dinosaurs) {
+      const d = g.dinosaurs.list[0], [clientX, clientY] = g.screen(d.x, d.y + d.pickY, d.z);
+      check(clientX > 0 && clientX < innerWidth && clientY > 0 && clientY < innerHeight, 'Dinosaur on screen');
+      for (const type of ['pointerdown', 'pointerup']) g.renderer.domElement.dispatchEvent(
+        new PointerEvent(type, { clientX, clientY, pointerId: 12, bubbles: true }));
+      check(d.joy > 0, 'Tapping the dinosaur makes it hop');
+    }
     pointer('pointerdown');
     advance(18, 120);
     pointer('pointerup');
@@ -107,7 +119,7 @@
     check(!g.state().wish, 'Taking off again cancels pending dismount');
     g.fly(false);
     advance(180);
-    check(g.state().riding && !U.air && !g.uni.wingKind, 'Landing removes magic wings and keeps the rider');
+    check(g.state().riding && !U.air && g.uni.wingKind === g.state().design.wings, 'Landing restores the designed wings and keeps the rider');
 
     const mushroom = g.forest.mushrooms[0];
     place(g.state().riding ? U : C, mushroom.x, mushroom.z);
@@ -120,4 +132,4 @@
     g.sound.play = play;
     UF.hold = false;
   }
-})();
+})('girl');

@@ -1,7 +1,7 @@
 {
-  "name": "Unicorn Forest",
-  "short_name": "Unicorn Forest",
-  "description": "Make your own unicorn, then ride it, feed it and fly with it through a green forest.",
+  "name": "Forest Friends",
+  "short_name": "Forest Friends",
+  "description": "Choose a unicorn or a dragon and meet friendly dinosaurs in the forest.",
   "start_url": "./",
   "scope": "./",
   "display": "fullscreen",

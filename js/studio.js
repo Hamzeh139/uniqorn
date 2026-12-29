@@ -24,7 +24,7 @@
     // ---------------------------------------------------------------- little pictures
     function room() {
       rt = new T.WebGLRenderTarget(SIZE, SIZE, { samples: 4, type: T.UnsignedByteType }); buf = new Uint8Array(SIZE * SIZE * 4); scene = new T.Scene(); cam = new T.PerspectiveCamera(26, 1, 0.1, 50);
-      scene.add(new T.HemisphereLight(0xffffff, 0xe6dcf2, 2.3)); const d = new T.DirectionalLight(0xfff4e0, 1.9); d.position.set(3, 5, 5); scene.add(d); uni = new UF.Unicorn(L.DEFAULT, { saddle: false }); kid = new UF.Kid(0); scene.add(uni.group, kid.group);
+      scene.add(new T.HemisphereLight(0xffffff, 0xe6dcf2, 2.3)); const d = new T.DirectionalLight(0xfff4e0, 1.9); d.position.set(3, 5, 5); scene.add(d); uni = new api.Companion(L.DEFAULT, { saddle: false }); kid = new UF.Kid(0); scene.add(uni.group, kid.group);
     }
     function snap(canvas) {
       const R = api.renderer, old = R.getRenderTarget(), a = R.getClearAlpha(), c = new T.Color(); R.getClearColor(c); const sh = R.shadowMap.enabled; R.shadowMap.enabled = false; R.setRenderTarget(rt); R.setClearColor(0, 0); R.clear(); R.render(scene, cam); R.readRenderTargetPixels(rt, 0, 0, SIZE, SIZE, buf); R.setRenderTarget(old); R.setClearColor(c, a); R.shadowMap.enabled = sh;
@@ -39,7 +39,8 @@
       if (what !== 'kid') { uni.setDesign(d); for (let i = 0; i < 3; i++) uni.update(0.3, { speed: 0, look: { x: 0, y: 0 }, fly: part === 'wings' }); uni.smile(part === 'ride' ? 1 : 0); const s = uni.spec, C = s.C; q = s.hs; at = what === 'head' ? [0, C[1] + 0.17 * q, C[2] + 0.06] : what === 'mane' ? [0, C[1] - 0.25, C[2] - 0.42] : what === 'body' ? [0, s.H + 0.03, 0] : [0, (s.tall + 0.1) * (what === 'ride' ? 0.6 : 0.5), 0.08]; q = part === 'shape' ? 1 : s.tall / 2.3; }
       else at = [0, 0.62, 0];
       if (wantKid) { kid.setLook(d.kid); if (what === 'ride') { const s = uni.seat(); s.bone.add(kid.group); kid.group.position.set(0, s.y, s.z); } else { scene.add(kid.group); kid.group.position.set(0, 0, 0); } for (let i = 0; i < 12; i++) kid.update(0.1, { ride: what === 'ride' }); }
-      const r = dist * q; cam.position.set(at[0] + Math.sin(a) * r, at[1] + up * r * 0.6, at[2] + Math.cos(a) * r); cam.lookAt(at[0], at[1], at[2]); snap(canvas);
+      const wide = api.Companion === UF.Dragon && (part === 'shape' || part === 'wings');
+      const r = dist * q * (wide ? 1.25 : 1); cam.position.set(at[0] + Math.sin(a) * r, at[1] + up * r * 0.6, at[2] + Math.cos(a) * r); cam.lookAt(at[0], at[1], at[2]); snap(canvas);
       if (what === 'ride') scene.add(kid.group);
     }
     self.picture = (canvas, part, d) => queue.push([canvas, part, Object.assign({}, d)]);

@@ -138,6 +138,23 @@
   L.fixDesign = d => { const o = {}; for (const k in L.DEFAULT) { const v = d && d[k]; o[k] = Number.isInteger(v) && v >= 0 && v < L.count(k) ? v : L.DEFAULT[k]; } return o; };
   L.surprise = (r, old) => { const o = {}; for (const k in L.DEFAULT) o[k] = Math.floor(r() * L.count(k)); if (old) { o.kid = old.kid; if (o.body === old.body) o.body = (o.body + 1) % L.count('body'); if (o.hair === old.hair) o.hair = (o.hair + 1) % L.count('hair'); } return o; };
 
+  L.PLAYERS = {
+    girl: { key: 'unicorn-forest', design: L.DEFAULT },
+    boy: { key: 'dragon-forest', design: { ...L.DEFAULT, body: 4, hair: 5, wings: 2, kid: 5 } }
+  };
+
+  // Save the reward and next seed together before any celebration can be interrupted.
+  L.collectStar = (save, index, random) => {
+    save.stars |= 1 << index;
+    if (save.stars !== 127) return null;
+    save.stars = 0;
+    save.round++;
+    if (save.foals.length >= 5) return null;
+    const baby = { ...L.surprise(random), shape: 1, hat: random() < 0.5 ? 0 : Math.floor(random() * 4), style: Math.floor(random() * 4) };
+    save.foals.push(baby);
+    return baby;
+  };
+
   L.readSave = raw => {
     let data;
     try { data = JSON.parse(raw); } catch { data = null; }
@@ -146,6 +163,7 @@
       design: data.design ? L.fixDesign(data.design) : null,
       foals: Array.isArray(data.foals) ? data.foals.slice(0, 5).map(L.fixDesign) : [],
       mute: !!data.mute,
+      stars: Number.isInteger(data.stars) && data.stars >= 0 && data.stars < 127 ? data.stars : 0,
       round: Number.isSafeInteger(data.round) && data.round >= 0 ? data.round : 0
     };
   };

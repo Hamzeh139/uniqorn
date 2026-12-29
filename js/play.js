@@ -1,5 +1,5 @@
 /* Unicorn Forest: the game. One finger, no reading, nothing to lose. */
-(function () {
+window.UF.startGame = function (player) {
   'use strict';
   const UF = window.UF, L = UF.logic, T = window.THREE, $ = id => document.getElementById(id), game = $('game');
   const fail = () => { $('problem').hidden = false; };
@@ -7,18 +7,22 @@
   const K = UF.kit, V = K.V, PI = Math.PI, sin = Math.sin, cos = Math.cos, clamp = L.clamp, lerp = L.lerp, damp = L.damp, KD = UF.KIND, RB = L.RAINBOW;
 
   // ---------------------------------------------------------------- what is remembered
-  const KEY = 'unicorn-forest'; let raw = null;
+  const profile = L.PLAYERS[player], dragon = player === 'boy';
+  const Companion = dragon ? UF.Dragon : UF.Unicorn;
+  const voice = dragon ? 'snort' : 'whinny', babyVoice = dragon ? 'squeak' : 'foal';
+  const KEY = profile.key; let raw = null;
   try { raw = localStorage.getItem(KEY); } catch { /* private mode */ }
   const save = L.readSave(raw);
   const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode: play on without */ } };
-  let design = save.design || Object.assign({}, L.DEFAULT);
+  let design = save.design || Object.assign({}, profile.design);
 
   // ---------------------------------------------------------------- the stage
   const canvas = $('view'); let renderer;
   try { renderer = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch (e) { fail(); return; }
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
   const scene = new T.Scene(), cam = new T.PerspectiveCamera(50, 1, 0.1, 700), sound = new UF.Audio(), fx = new UF.Fx(scene), forest = new UF.Forest(scene), friends = new UF.Friends(scene, fx, sound);
-  const uni = new UF.Unicorn(design), kid = new UF.Kid(design.kid); scene.add(uni.group, kid.group); uni.group.rotation.order = kid.group.rotation.order = 'YXZ';
+  const dinosaurs = dragon ? new UF.Dinosaurs(scene, fx, sound) : null;
+  const uni = new Companion(design), kid = new UF.Kid(design.kid); scene.add(uni.group, kid.group); uni.group.rotation.order = kid.group.rotation.order = 'YXZ';
   sound.muted = save.mute; game.classList.toggle('mute', save.mute);
 
   const mover = (group, r) => ({ group, r, x: 0, z: 0, y: 0, yaw: 0, sp: 0, vy: 0, air: false, turn: 0, slope: 0 });
@@ -49,7 +53,7 @@
   }
 
   // ---------------------------------------------------------------- picture buttons
-  const studio = new UF.Studio({ renderer, el: { studio: $('studio'), tabs: $('tabs'), picks: $('picks') }, sound,
+  const studio = new UF.Studio({ renderer, Companion, el: { studio: $('studio'), tabs: $('tabs'), picks: $('picks') }, sound,
     onChange: (d, part, same) => { dress(d); sound.play('pop'); const h = uni.headAt(V(0, 0, 0)); if (part === 'kid') { kid.wave(1.2); return; } fx.puff(KD.star, h.x, h.y - 0.3, h.z, { n: same ? 6 : 16, color: part === 'hair' ? L.PARTS.hair[d.hair] : RB, size: 0.24, spread: 1.7, up: 0.8, life: 0.9, spin: 5 }); uni.play(same ? 'twirl' : part === 'shape' ? 'hop' : part === 'style' || part === 'hat' ? 'shake' : 'nod'); uni.smile(0.9); },
     onTab: t => { tab = t; seat(t === 'kid'); } });
   function buttons() { studio.picture($('rideBtn').firstElementChild, 'ride', design); studio.picture($('offBtn').firstElementChild, 'off', design); }
@@ -70,7 +74,7 @@
     if (d > 2.7 || U.air) { wish = { what: 'ride' }; mind.mode = 'come'; sound.play('bell'); kid.wave(1); return; }
     wish = null; mind.mode = 'stay'; goal = null; mount = { t: 0, x: C.x, y: C.y, z: C.z }; sound.play('jump');
   }
-  function mounted() { mount = null; riding = true; everRode = true; U.sp = 0; seat(true); classes(); uni.play('hop'); sound.play('whinny'); hearts(8); $('rideBtn').classList.remove('call-me'); }
+  function mounted() { mount = null; riding = true; everRode = true; U.sp = 0; seat(true); classes(); uni.play('hop'); sound.play(voice); hearts(8); $('rideBtn').classList.remove('call-me'); }
   function getOff() {
     if (!riding) return; if (flying || U.air) { fly(false); wish = { what: 'off' }; return; }
     riding = false; wish = null; goal = null; C.yaw = U.yaw; const s = U.yaw + PI / 2, r = 1.15 * uni.size; C.x = U.x + sin(s) * r; C.z = U.z + cos(s) * r; C.y = U.y + 1; C.vy = 0; C.air = true; C.sp = 0; C.slope = 0; seat(false); classes(); mind.mode = 'stay'; mind.t = 3; sound.play('pop'); closeTray();
@@ -83,7 +87,7 @@
   function call() { if (riding) return; kid.wave(1.8); sound.play('bell'); fx.puff(KD.note, C.x, C.y + 1.4, C.z, { n: 4, color: [0xffc42e, 0xff7fb5], size: 0.34, up: 1.2, spread: 0.7, life: 1.4 }); mind.mode = 'come'; if (!wish) wish = { what: 'greet' }; foals.forEach(f => { f.come = 6; }); }
   const hearts = (n, o) => { const h = (o || uni).headAt(V(0, 0, 0)); fx.puff(KD.heart, h.x, h.y + 0.35, h.z, { n, color: [0xff4f8f, 0xff8fc0, 0xff6f9f], size: 0.34, up: 1.6, spread: 1, life: 1.5 }); };
   const burst = (o, n) => fx.puff(KD.star, o.x, o.y + 1.1, o.z, { n, color: RB, size: 0.3, spread: 3, up: 1.4, life: 1.1, wide: 0.5, spin: 6 });
-  function pet(o) { o = o || uni; const own = o === uni; if (flying && own) { o.smile(1.5); hearts(6, o); sound.play('whinny'); return; } const k = ['rear', 'twirl', 'nod', 'hop', 'shake']; if (o.play(k[Math.floor(Math.random() * (riding && own ? 1 : 0) + Math.random() * 4) % 5])) sound.play(own ? 'whinny' : 'foal'); else sound.play('pop'); o.smile(1.8); hearts(7, o); const p = o.group.position; for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; bloom(p.x + cos(a) * (0.8 + Math.random()), p.z + sin(a) * (0.8 + Math.random())); } }
+  function pet(o) { o = o || uni; const own = o === uni; if (flying && own) { o.smile(1.5); hearts(6, o); sound.play(voice); return; } const k = ['rear', 'twirl', 'nod', 'hop', 'shake']; if (o.play(k[Math.floor(Math.random() * (riding && own ? 1 : 0) + Math.random() * 4) % 5])) sound.play(own ? voice : babyVoice); else sound.play('pop'); o.smile(1.8); hearts(7, o); const p = o.group.position; for (let i = 0; i < 5; i++) { const a = Math.random() * 6.28; bloom(p.x + cos(a) * (0.8 + Math.random()), p.z + sin(a) * (0.8 + Math.random())); } }
   const bloom = (x, z) => { if (!L.PONDS.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 0.5)) fx.flower(x, z); };
 
   // ---------------------------------------------------------------- food
@@ -107,7 +111,7 @@
   }
   function magic(name) {
     hearts(9); uni.smile(2);
-    if (name === 'apple') { uni.play('hop', true); sound.play('whinny'); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; bloom(U.x + cos(a) * 1.7, U.z + sin(a) * 1.7); } }
+    if (name === 'apple') { uni.play('hop', true); sound.play(voice); for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; bloom(U.x + cos(a) * 1.7, U.z + sin(a) * 1.7); } }
     if (name === 'carrot') { power.carrot = 14; sound.play('magic'); uni.play('rear', true); burst(U, 24); }
     if (name === 'cupcake') { power.cupcake = 15; sound.play('grow'); burst(U, 30); }
     if (name === 'melon') { power.melon = 9; uni.play('sneeze', true); sound.play('snort'); }
@@ -116,10 +120,16 @@
 
   // ---------------------------------------------------------------- stars, rainbow, party, babies
   const starGeo = K.solid(K.starShape(0.5, 0.56), 0.16, 0.1), beamGeo = new T.CylinderGeometry(0.75, 0.75, 26, 20, 1, true); beamGeo.translate(0, 13, 0);
-  let round = save.round, stars = [], got = 0, party = 0, reset = 0, boom = 0;
+  let stars = [], got = 0, party = 0, reward = null, boom = 0;
   function sow() {
     stars.forEach(s => { scene.remove(s.o); s.o.traverse(m => m.material && m.material.dispose()); }); got = 0; [...$('stars').children].forEach(s => s.classList.remove('got')); forest.bow.goal.fill(0);
-    stars = L.starSpots(100 + round * 17, forest.trees).map((p, i) => { const o = new T.Group(), m = new T.Mesh(starGeo, new T.MeshStandardMaterial({ color: RB[i], roughness: 0.35, emissive: RB[i], emissiveIntensity: 0.35 })), b = new T.Mesh(beamGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(RB[i]) } }, vertexShader: 'varying float y; varying vec3 n,e; void main(){ y=position.y/26.; vec4 m=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; e=-m.xyz; gl_Position=projectionMatrix*m; }', fragmentShader: 'varying float y; varying vec3 n,e; uniform vec3 c; void main(){ float f=pow(abs(dot(normalize(n),normalize(e))),1.6); gl_FragColor=vec4(mix(c,vec3(1.),.35),f*.42*pow(1.-y,1.5));\n#include <colorspace_fragment>\n}' })); m.castShadow = true; o.add(m, b); const y = L.height(p.x, p.z); o.position.set(p.x, y, p.z); scene.add(o); return { x: p.x, z: p.z, y, o, m, b, i, got: 0 }; });
+    stars = L.starSpots(100 + save.round * 17, forest.trees).map((p, i) => { const o = new T.Group(), m = new T.Mesh(starGeo, new T.MeshStandardMaterial({ color: RB[i], roughness: 0.35, emissive: RB[i], emissiveIntensity: 0.35 })), b = new T.Mesh(beamGeo, new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, uniforms: { c: { value: new T.Color(RB[i]) } }, vertexShader: 'varying float y; varying vec3 n,e; void main(){ y=position.y/26.; vec4 m=modelViewMatrix*vec4(position,1.); n=normalMatrix*normal; e=-m.xyz; gl_Position=projectionMatrix*m; }', fragmentShader: 'varying float y; varying vec3 n,e; uniform vec3 c; void main(){ float f=pow(abs(dot(normalize(n),normalize(e))),1.6); gl_FragColor=vec4(mix(c,vec3(1.),.35),f*.42*pow(1.-y,1.5));\n#include <colorspace_fragment>\n}' })); m.castShadow = true; o.add(m, b); const y = L.height(p.x, p.z); o.position.set(p.x, y, p.z); scene.add(o); return { x: p.x, z: p.z, y, o, m, b, i, got: 0 }; });
+    for (const s of stars) {
+      if (!(save.stars & (1 << s.i))) continue;
+      s.got = 1; s.o.visible = false; got++;
+      $('stars').children[s.i].classList.add('got');
+      forest.bow.goal[s.i] = 1;
+    }
   }
   function starry(dt) {
     const p = lead();
@@ -127,7 +137,10 @@
       if (s.got) { if (s.got < 1) { s.got += dt * 0.9; s.m.position.y = 1.3 + s.got * s.got * 34; s.m.rotation.y += dt * 16; s.b.scale.set(1 - s.got, 1, 1 - s.got); if (Math.random() < 0.6) fx.puff(KD.glint, s.x, s.y + s.m.position.y, s.z, { color: [RB[s.i], 0xffffff], size: 0.5, spread: 0.8 }); if (s.got >= 1) s.o.visible = false; } continue; }
       s.m.position.y = 1.35 + sin(clock * 2 + s.i) * 0.15; s.m.rotation.y = clock * 1.4 + s.i;
       if (Math.hypot(p.x - s.x, p.z - s.z) < (riding ? 2.5 * Math.sqrt(uni.size) : 1.9)) { // from the ground or from the air
-        s.got = 0.01; got++; sound.play('note', s.i); $('stars').children[s.i].classList.add('got'); forest.bow.goal[s.i] = 1; fx.puff(KD.star, s.x, s.y + 1.4, s.z, { n: 26, color: [RB[s.i], 0xffffff, RB[s.i]], size: 0.34, spread: 3.4, up: 2, life: 1.2, spin: 6 }); uni.smile(1.6); if (!riding) kid.cheer(1.4); if (goal && goal.star === s) goal = null; if (got === 7) { party = 0.01; boom = 0.9; }
+        s.got = 0.01; got++;
+        reward = L.collectStar(save, s.i, Math.random);
+        keep();
+        sound.play('note', s.i); $('stars').children[s.i].classList.add('got'); forest.bow.goal[s.i] = 1; fx.puff(KD.star, s.x, s.y + 1.4, s.z, { n: 26, color: [RB[s.i], 0xffffff, RB[s.i]], size: 0.34, spread: 3.4, up: 2, life: 1.2, spin: 6 }); uni.smile(1.6); if (!riding) kid.cheer(1.4); if (goal && goal.star === s) goal = null; if (got === 7) { party = 0.01; boom = 0.9; }
       }
     }
   }
@@ -135,14 +148,14 @@
   function partying(dt) {
     if (!party) return; const was = party; party += dt; const p = lead();
     if (was < 0.9 && party >= 0.9) { sound.play('party'); kid.cheer(5); uni.play('rear', true); }
-    if (was < 3.2 && party >= 3.2 && foals.length < 5) baby(true);
+    if (was < 3.2 && party >= 3.2 && reward) { baby(true, reward); reward = null; }
     if ((boom -= dt) < 0 && party < 9) { boom = 0.5 + Math.random() * 0.45; const a = (Math.random() - 0.5) * 1.1, x = p.x + sin(a) * 24, z = p.z + cos(a) * 24, y = p.y + 9 + Math.random() * 6, c = [RB[Math.floor(Math.random() * 7)], 0xffffff]; fx.puff(Math.random() < 0.4 ? KD.heart : KD.star, x, y, z, { n: 38, color: c, size: 1.0, spread: 9, life: 1.5, grav: 2.2, drag: 1.5, spin: 3 }); sound.play('rocket'); }
-    if (party > 15) { party = 0; round++; save.round = round; keep(); sow(); sound.play('star'); }
+    if (party > 15) { party = 0; sow(); sound.play('star'); }
   }
   function baby(born, d) {
-    const p = lead(), r = Math.random, look = d || Object.assign(L.surprise(r), { shape: 1, hat: r() < 0.5 ? 0 : Math.floor(r() * 4), style: Math.floor(r() * 4) }), b = new UF.Unicorn(look, { scale: 0.6, saddle: false, shape: 1 }), f = Object.assign(mover(b.group, 0.35), { b, i: foals.length, t: 1 + r() * 3, come: 3 });
+    const p = lead(), r = Math.random, b = new Companion(d, { scale: 0.6, saddle: false, shape: 1 }), f = Object.assign(mover(b.group, 0.35), { b, i: foals.length, t: 1 + r() * 3, come: 3 });
     b.group.rotation.order = 'YXZ'; const a = p.yaw + (born ? 0.5 : PI + (f.i % 2 ? -1 : 1) * (1.05 + (f.i >> 1) * 0.55)), q = born ? 2.6 : 3; f.x = p.x + sin(a) * q; f.z = p.z + cos(a) * q; f.y = L.height(f.x, f.z); f.yaw = a + PI; scene.add(b.group); foals.push(f);
-    if (born) { save.foals.push(look); keep(); fx.puff(KD.star, f.x, f.y + 0.7, f.z, { n: 50, color: RB, size: 0.4, spread: 4, up: 2, life: 1.6, wide: 0.3, spin: 6 }); fx.puff(KD.heart, f.x, f.y + 1.2, f.z, { n: 12, color: 0xff6fa8, size: 0.4, up: 1.6 }); b.play('twirl'); sound.play('foal'); }
+    if (born) { fx.puff(KD.star, f.x, f.y + 0.7, f.z, { n: 50, color: RB, size: 0.4, spread: 4, up: 2, life: 1.6, wide: 0.3, spin: 6 }); fx.puff(KD.heart, f.x, f.y + 1.2, f.z, { n: 12, color: 0xff6fa8, size: 0.4, up: 1.6 }); b.play('twirl'); sound.play(babyVoice); }
   }
 
   // ---------------------------------------------------------------- moving
@@ -191,7 +204,7 @@
       if (walk(U, C.x, C.z, d > 5 ? 11 : 5, 2.0, dt) || d < 2.1) { U.sp = damp(U.sp, 0, 10, dt);
         // Wait quietly for landing instead of reissuing the ride request every frame.
         if (U.air && wish && wish.what === 'ride') return { look: toKid() };
-        const w = wish; wish = null; mind.mode = 'stay'; mind.t = 4; if (!w || w.what === 'greet') { if (w) { uni.play('rear', true); sound.play('whinny'); hearts(12); } } else if (w.what === 'ride') getOn(); else if (w.what === 'feed') feed(w.name); }
+        const w = wish; wish = null; mind.mode = 'stay'; mind.t = 4; if (!w || w.what === 'greet') { if (w) { uni.play('rear', true); sound.play(voice); hearts(12); } } else if (w.what === 'ride') getOn(); else if (w.what === 'feed') feed(w.name); }
     } else if (mind.mode === 'stay') { U.sp = damp(U.sp, 0, 8, dt); look = toKid(); if (d < 4 && Math.abs(look.y) > 0.7) U.yaw = L.dampAngle(U.yaw, U.yaw + look.y, 2.4, dt); if (mind.t < 0 && !meal && !mount) { mind.mode = 'idle'; mind.t = 1; } }
     else if (mind.mode === 'follow') {
       // Stop beside the child. Stopping directly behind her fills the camera with the unicorn.
@@ -224,11 +237,13 @@
   function pick(x, y) {
     let best = null, bs = 1; const test = (px, py, pz, r, what, bias) => { pr.set(px, py, pz).project(cam); if (pr.z > 1 || pr.z < -1) return; const dist = Math.hypot(px - cam.position.x, py - cam.position.y, pz - cam.position.z); if (dist > 42) return; const R = Math.max(Math.min(46, H * 0.06), r / dist * H / (2 * Math.tan(cam.fov * PI / 360))), s = Math.hypot((pr.x + 1) / 2 * W - x, (1 - pr.y) / 2 * H - y) / R * (bias || 1); if (s < bs) { bs = s; best = what; } };
     test(U.x, U.y + 1.15 * uni.size, U.z, (riding ? 0.95 : 1.2) * uni.size, { uni }); foals.forEach(f => test(f.x, f.y + 0.6, f.z, 0.7, { foal: f }, 0.9)); friends.list.forEach(f => test(f.x, f.y + 0.35, f.z, f.r + 0.15, { friend: f }, 0.85)); if (!riding) test(C.x, C.y + 0.7, C.z, 0.45, { me: 1 }, 0.95);
+    if (dinosaurs) dinosaurs.list.forEach(f => test(f.x, f.y + f.pickY, f.z, f.r, { dinosaur: f }));
     forest.mushrooms.forEach((m, i) => test(m.x, L.height(m.x, m.z) + m.h * 0.6, m.z, 0.9, { mushroom: m, i })); test(forest.apple.x, L.height(forest.apple.x, forest.apple.z) + 3.4, forest.apple.z, 2.1, { apple: 1 }, 1.15); stars.forEach(s => { if (!s.got) test(s.x, s.y + 1.4, s.z, 0.9, { star: s }, 0.8); }); const g = nearest(); if (g && !party) test(friends.guide.x, friends.guide.y, friends.guide.z, 0.5, { star: g }, 0.9);
     return best;
   }
   function touch(w) {
     if (w.uni) { if (!riding && Math.hypot(U.x - C.x, U.z - C.z) > 7) { mind.mode = 'come'; } pet(); }
+    else if (w.dinosaur) dinosaurs.touch(w.dinosaur);
     else if (w.foal) { pet(w.foal.b); w.foal.t = 2; w.foal.mx = null; } else if (w.friend) friends.touch(w.friend); else if (w.me) { kid.cheer(1.5); sound.play('star'); fx.puff(KD.heart, C.x, C.y + 1.4, C.z, { n: 5, color: 0xff6fa8, size: 0.28, up: 1.3 }); }
     else if (w.mushroom) { forest.boing(w.i); sound.play('boing'); goal = { x: w.mushroom.x, z: w.mushroom.z }; } else if (w.star) goal = { x: w.star.x, z: w.star.z, star: w.star };
     else if (w.apple) { forest.shake(); sound.play('pop'); const a = forest.apple; for (let i = 0; i < 3 && apples.length < 9; i++) { const m = UF.food('apple'), b = Math.random() * 6.28, r = 1.7 + Math.random() * 1.1; m.scale.setScalar(1.35); scene.add(m); apples.push({ m, x: a.x + cos(b) * r, z: a.z + sin(b) * r, y: L.height(a.x, a.z) + 3 + Math.random(), vy: 0, t: 0 }); } if (Math.hypot(lead().x - a.x, lead().z - a.z) > 5) { const p = lead(), d = Math.hypot(p.x - a.x, p.z - a.z); goal = { x: a.x + (p.x - a.x) / d * 3, z: a.z + (p.z - a.z) / d * 3 }; } }
@@ -240,7 +255,7 @@
   }
   canvas.addEventListener('pointerdown', e => {
     e.preventDefault(); sound.wake(); idle = 0; if (press) return; if (canvas.setPointerCapture) try { canvas.setPointerCapture(e.pointerId); } catch (x) { /* a finger that has already gone */ }
-    if (mode === 'title') { start(); return; } if (mode === 'studio') { press = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, spin }; return; } if (mode !== 'play') return;
+    if (mode === 'title') return; if (mode === 'studio') { press = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, spin }; return; } if (mode !== 'play') return;
     const w = pick(e.clientX, e.clientY); press = { id: e.pointerId, x: e.clientX, y: e.clientY, sx: e.clientX, sy: e.clientY, t: 0, w }; hint(false);
     if (w) { touch(w); return; } closeTray(); everTapped = true; const p = ground(press.x, press.y); goal = { x: p[0], z: p[1] }; if (wish && wish.what !== 'off') wish = null; fx.puff(KD.glint, p[0], L.height(p[0], p[1]) + 0.25, p[1], { n: 5, color: [0xffffff, 0xffe98a], size: 0.45, spread: 0.7, up: 0.5, life: 0.6 });
   });
@@ -254,7 +269,7 @@
 
   /** Buttons answer when touched. A keyboard's Enter works as well. */
   const press1 = (id, f) => { const b = $(id); const go = () => { b.classList.add('down'); setTimeout(() => b.classList.remove('down'), 160); sound.wake(); idle = 0; f(); }; b.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); go(); }); b.addEventListener('click', e => { if (e.detail === 0) go(); }); };
-  press1('rideBtn', getOn); press1('offBtn', getOff); press1('callBtn', call); press1('feedBtn', tray); press1('jumpBtn', jump); press1('flyBtn', () => fly(!flying)); press1('playBtn', start); press1('okBtn', finish);
+  press1('rideBtn', getOn); press1('offBtn', getOff); press1('callBtn', call); press1('feedBtn', tray); press1('jumpBtn', jump); press1('flyBtn', () => fly(!flying)); press1('okBtn', finish);
   press1('guideBtn', () => {
     const star = nearest();
     if (!star || party) return;
@@ -285,7 +300,7 @@
   function start() { if (mode !== 'title') return; sound.wake(); sound.play('magic'); if (save.design) wipe(enter); else design1(); }
   function design1() { if (mode === 'studio') return; closeTray(); goal = press = null; wipe(() => { goal = press = null; fly(false); soft = false; riding = false; mount = null; wish = null; meal && scene.remove(meal.m); meal = null; power.cupcake = 0; uni.size = 1; mode = 'studio'; $('title').hidden = true; if (uni.wingKind !== design.wings) uni.setWings(design.wings); U.y = L.height(U.x, U.z); U.air = false; U.sp = 0; U.slope = 0; spin = 0.6; classes(); seat(false); studio.open(design, 'body'); view(); }); }
   function finish() { if (mode !== 'studio') return; remember(); sound.play('star'); wipe(() => { studio.close(); enter(); }); }
-  function enter() { mode = 'play'; $('title').hidden = true; view(); seat(false); riding = false; press = goal = null; C.x = U.x; C.z = U.z; C.sp = 0; C.yaw = camYaw = 0; U.x += 1.5; U.z += 2.5; const e = Math.hypot(U.x, U.z); if (e > L.EDGE) { U.x *= L.EDGE / e; U.z *= L.EDGE / e; } U.yaw = PI + 0.75; U.y = L.height(U.x, U.z); C.y = L.height(C.x, C.z); C.air = false; mind.mode = 'stay'; mind.t = 4; classes(); buttons(); idle = 0; setCam(1); kid.wave(1.5); if (!stars.length) sow(); if (!foals.length) save.foals.forEach(d => baby(false, d)); if (!everRode) $('rideBtn').classList.add('call-me'); }
+  function enter() { mode = 'play'; $('title').hidden = true; view(); seat(false); riding = false; press = goal = null; C.x = U.x; C.z = U.z; C.sp = 0; C.yaw = camYaw = 0; U.x += 1.5; U.z += 2.5; const e = Math.hypot(U.x, U.z); if (e > L.EDGE) { U.x *= L.EDGE / e; U.z *= L.EDGE / e; } U.yaw = PI + 0.75; U.y = L.height(U.x, U.z); C.y = L.height(C.x, C.z); C.air = false; mind.mode = 'stay'; mind.t = 4; classes(); buttons(); idle = 0; setCam(1); kid.wave(1.5); if (!stars.length) sow(); if (!foals.length && !reward) save.foals.forEach(d => baby(false, d)); if (!everRode) $('rideBtn').classList.add('call-me'); }
 
   // ---------------------------------------------------------------- the little hand that shows what to do
   let hand = false; function hint(on) { hand = on; $('hand').classList.toggle('on', on); }
@@ -332,6 +347,7 @@
       if (power.melon > 0 && (bub -= dt) < 0) { bub = 0.12; uni.mouthAt(mouth); fx.puff(KD.bubble, mouth.x, mouth.y, mouth.z, { n: 2, color: [0xffffff, 0xbfeaff, 0xffd0ea], size: 0.42, up: 1.1, spread: 0.9, life: 3, drag: 0.9 }); if (Math.random() < 0.35) sound.play('bubble'); }
       if (power.carrot > 0 && U.sp > 3 && Math.random() < 0.6) fx.puff(KD.glint, U.x, U.y + 0.7, U.z, { color: [0xffb347, 0xffe98a, 0xffffff], size: 0.42, spread: 0.6, wide: 0.5, life: 0.7 });
       if (flying && (twinkle -= dt) < 0) { twinkle = 0.38; sound.play('flap'); fx.puff(KD.glint, U.x, U.y + 0.8, U.z, { n: 4, color: RB, size: 0.4, spread: 0.6, wide: 0.7, life: 1.1, grav: 0.8 }); }
+      if (dinosaurs) dinosaurs.update(dt, p);
       friends.update(dt, { x: p.x, z: p.z, y: p.y, slow: p.sp < 3 }, party || flying && !nearest() ? null : nearest(), forest.night);
     } else { place(U); if ((breath -= dt) < 0) { breath = 5 + Math.random() * 4; uni.play(['nod', 'rear', 'shake'][Math.floor(Math.random() * 3)]); } friends.update(dt, { x: U.x, z: U.z, y: U.y, slow: false }, null, forest.night); m.look = { x: 0.05, y: mode === 'studio' ? clamp(L.wrap(spin), -0.8, 0.8) : 0.6 }; }
     m.speed = mode === 'play' ? U.sp : 0; m.fly = flying && riding; m.air = U.air && !m.fly; uni.update(dt, m); uni.glow(lerp(0.12, 1.5, forest.night)); fx.rainbow(dt, power.lolly > 0 && U.sp > 0.8, U.x - sin(U.yaw) * 0.7 * uni.size, U.y + 0.35 * uni.size, U.z - cos(U.yaw) * 0.7 * uni.size, U.yaw);
@@ -343,10 +359,15 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { sound.sleep(); releaseControls(); } else if (mode !== 'title') sound.wake(); });
   canvas.addEventListener('webglcontextlost', e => e.preventDefault());
   addEventListener('resize', size); if (window.ResizeObserver) new ResizeObserver(size).observe(game);
-  // first picture: she sits on her unicorn
+  if (dragon) {
+    $('paintBtn').setAttribute('aria-label', 'Design the dragon');
+    $('callBtn').setAttribute('aria-label', 'Call the dragon');
+    canvas.setAttribute('aria-label', 'Dragon Forest');
+  }
+  // Begin only after the player has picked a world.
   U.y = L.height(U.x, U.z); C.y = L.height(C.x, C.z); size(); seat(true); setCam(1); classes(); requestAnimationFrame(t => { last = t; frame(t); game.classList.remove('loading'); });
-  if (window.isSecureContext && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  start();
 
   /** For the tests. */
-  UF.game = { U, C, uni, kid, foals, forest, friends, studio, power, renderer, cam, sound, stars: () => stars, tick, call, getOn, getOff, feed, fly, jump, go: (x, z) => { goal = { x, z }; }, draw: () => renderer.render(scene, cam), screen: (x, y, z) => { const p = V(x, y, z).project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H]; }, state: () => ({ mode, riding, flying, got, party, foals: foals.length, design, mind: mind.mode, wish: wish && wish.what, meal: meal && meal.name, goal: !!goal, camYaw, ratio, level, apples: apples.length, idle, kidOn }) };
-})();
+  UF.game = { player, dinosaurs, U, C, uni, kid, foals, forest, friends, studio, power, renderer, cam, sound, stars: () => stars, tick, call, getOn, getOff, feed, fly, jump, go: (x, z) => { goal = { x, z }; }, draw: () => renderer.render(scene, cam), screen: (x, y, z) => { const p = V(x, y, z).project(cam); return [(p.x + 1) / 2 * W, (1 - p.y) / 2 * H]; }, state: () => ({ mode, riding, flying, got, party, foals: foals.length, design, mind: mind.mode, wish: wish && wish.what, meal: meal && meal.name, goal: !!goal, camYaw, ratio, level, apples: apples.length, idle, kidOn }) };
+};

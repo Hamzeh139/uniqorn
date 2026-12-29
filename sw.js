@@ -1,11 +1,11 @@
 /* Unicorn Forest: install one complete version, then play it without waiting for the network. */
 'use strict';
 // Bump VERSION whenever a game file changes. Let open tabs finish on their current version.
-const VERSION = 2, PREFIX = 'unicorn-forest-' + self.registration.scope + ':', NAME = PREFIX + VERSION;
+const VERSION = 3, PREFIX = 'unicorn-forest-' + self.registration.scope + ':', NAME = PREFIX + VERSION;
 const FILES = new Set([
-  './', 'index.html', 'css/style.css', 'manifest.webmanifest', 'img/icon-192.png', 'img/icon-512.png',
+  './', 'index.html', 'img/girl.webp', 'img/boy.webp', 'css/style.css', 'manifest.webmanifest', 'img/icon-192.png', 'img/icon-512.png',
   'https://cdnjs.cloudflare.com/ajax/libs/three.js/0.159.0/three.min.js',
-  ...['logic', 'kit', 'unicorn', 'kid', 'fx', 'audio', 'forest', 'friends', 'studio', 'play'].map(n => 'js/' + n + '.js')
+  ...['logic', 'kit', 'unicorn', 'dragon', 'dinosaurs', 'kid', 'fx', 'audio', 'forest', 'friends', 'studio', 'play', 'start'].map(n => 'js/' + n + '.js')
 ].map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', e => {
