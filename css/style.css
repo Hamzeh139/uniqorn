@@ -143,3 +143,9 @@ h1 span:last-child { -webkit-text-stroke-color: #21aa83; }
 #toyHand svg { display: block; width: 100%; filter: drop-shadow(0 4px 6px rgba(60, 40, 90, .35)); } #toyHand i { display: none; }
 #toySky .sun, .night #toySky .moon { display: none; } .night #toySky .sun { display: inline; }
 #clearingBtn svg, #leaveToy svg, #replayToy svg { width: 76%; height: 76%; }
+#weatherBtn { position: absolute; right: calc(var(--gap) + var(--r)); top: calc(2 * var(--gap) + var(--t) + var(--mid)); }
+#bathBtn { position: absolute; left: calc(var(--gap) + var(--l)); bottom: calc(var(--big) + var(--gap) * 4 + var(--mid) + var(--b)); }
+@media (max-height: 520px) { /* a phone on its side has no room for four buttons in one column */
+  #bathBtn { left: calc(var(--gap) * 2 + var(--mid) + var(--l)); bottom: calc(var(--big) + var(--gap) * 3 + var(--b)); }
+  #guideBtn { top: 58%; }
+}

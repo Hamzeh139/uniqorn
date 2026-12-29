@@ -84,8 +84,24 @@
         mesh(put(ball(0.065, k.style === 3 ? 0xff5c5c : 0xff5c9d, undefined, 12), 0, 0, 0.025, [0.92, 0.72, 1.35]), mat, shoe);
         return { hip, knee, shoe };
       });
+      dressFor(); smear(true);
       self.hand = new T.Group(); self.hand.position.set(0.026, -0.27, 0.03); arms[0].add(self.hand);
     };
+    // --- things for the weather: 'rain' an umbrella, 'snow' a hat and a scarf
+    let worn = null, shown = true, things = [], mud = 0, specks = []; const gear = {};
+    function make(kind) {
+      const l = [], C = c => new T.Color(c);
+      if (kind === 'rain') { for (let i = 0; i < 8; i++) l.push(K.paint(new T.SphereGeometry(0.62, 5, 6, i * PI / 4, PI / 4, 0, PI * 0.4), [0xff5c7a, 0xff9a3d, 0xffd23f, 0x5fd365, 0x3fb2ff, 0x7a6bff, 0xc06bff, 0xff7fc0][i])); l.forEach(g => put(g, 0, 0.42, 0, [1, 0.85, 1])); l.push(put(K.paint(new T.CylinderGeometry(0.014, 0.014, 1.08, 8), 0xffffff), 0, 0.42, 0), put(ball(0.035, 0xffd23f, undefined, 8), 0, 0.965, 0), put(K.paint(new T.TorusGeometry(0.045, 0.014, 6, 12, PI), 0xffffff), 0.045, -0.12, 0, 1, 0, 0, PI)); return K.merge(l); }
+      if (kind === 'hat') { l.push(put(K.paint(new T.SphereGeometry(0.31, 22, 10, 0, PI * 2, 0, PI * 0.42), 0xff5c7a, 0xff8fa6), 0, 0.195, -0.03, [1, 1.1, 1.02], -0.24), put(K.paint(new T.TorusGeometry(0.292, 0.046, 9, 30), 0xffffff), 0, 0.29, -0.01, 1, PI / 2 - 0.24), put(ball(0.085, 0xffffff, 0xf0f4ff, 12), 0, 0.565, -0.11)); return K.merge(l); }
+      l.push(put(K.paint(new T.TorusGeometry(0.112, 0.045, 9, 22), 0xffd23f), 0, 0.285, 0.005, [1, 1, 0.9], PI / 2), put(ball(0.05, 0xffd23f, 0xffb92e, 8), 0.07, 0.17, 0.135, [0.8, 2.1, 0.45], -0.2)); return K.merge(l);
+    }
+    const part = k => gear[k] || (gear[k] = make(k)), both = new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide });
+    function dressFor() { things.forEach(o => o.parent && o.parent.remove(o)); things = []; const add = (k, at, x, y, z) => { const m = new T.Mesh(part(k), both); m.position.set(x, y, z); m.castShadow = true; m.frustumCulled = false; at.add(m); things.push(m); return m; }; if (worn === 'rain') { const u = add('rain', torso, -0.16, 0.3, 0.13); u.rotation.set(-0.05, 0, 0.06); u.visible = shown; } if (worn === 'snow') { add('hat', head, 0, 0, 0); add('scarf', torso, 0, 0, 0); } }
+    self.wear = k => { if (k === worn) return; worn = k; dressFor(); };
+    /** The umbrella is folded away while flying or sliding. */
+    self.fold = f => { if (shown === !f) return; shown = !f; if (worn === 'rain' && things[0]) things[0].visible = shown; };
+    function smear(fresh) { if (fresh) { const g = ball(1, 0x7a4a2c, 0x8f5f3c, 8); specks = [[torso, 0.07, 0.03, 0.19, 0.05], [torso, -0.12, -0.03, 0.17, 0.042], [head, 0.13, 0.13, 0.175, 0.032], [torso, 0.05, 0.1, -0.16, 0.05], [torso, -0.14, 0.0, -0.13, 0.045], [head, -0.09, 0.31, 0.2, 0.028]].map(([at, x, y, z, r]) => { const m = new T.Mesh(g, both); m.position.set(x, y, z); m.scale.setScalar(r); at.add(m); return m; }); } specks.forEach((m, i) => { m.visible = mud > i / 6 + 0.02; }); }
+    self.mud = v => { if (v === mud) return; mud = v; smear(false); };
     let phase = 0, move = 0, rideW = 0, clock = 0, blink = 2, smile = 0, waveT = 0, cheerT = 0, giveT = 0, air = 0;
     const A = L.damp, target = V(0, 0, 0), angles = V(0, 0, 0), armSwing = [0, 0];
     self.wave = t => { waveT = t || 1.6; smile = max(smile, 1.6); }; self.cheer = t => { cheerT = t || 1.6; smile = max(smile, 2); }; self.give = t => { giveT = t || 1.5; };
@@ -118,6 +134,7 @@
         const s = i ? -1 : 1; let x = lerp(armSwing[i], -1.0, rideW), z = lerp(s * (0.22 + 0.7 * air), -s * 0.1, rideW);
         if (m.fly) { x = 0; z = s * (1.5 + sin(clock * 3) * 0.12); }
         if (giveT > 0 && i === 0) { const q = smooth(0, 0.3, giveT); x = lerp(x, -1.5, q); z = lerp(z, 0, q); }
+        if (worn === 'rain' && shown && i === 1) { x = -0.95; z = 0.12; }
         if (waveT > 0 && i === 1) { const q = smooth(0, 0.25, waveT); x = lerp(x, 0, q); z = lerp(z, -2.55 + sin(clock * 13) * 0.35, q); }
         if (cheerT > 0) { const q = smooth(0, 0.3, cheerT); x = lerp(x, 0, q); z = lerp(z, s * (2.6 + sin(clock * 14) * 0.2), q); }
         a.rotation.set(x, 0, z);

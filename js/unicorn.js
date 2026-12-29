@@ -266,6 +266,18 @@
       for (const q of [1, -1]) { const w = new T.Group(), m = new T.Mesh(g.clone(), matWing); w.position.set(q * s.B * 0.5, s.B * 0.78, s.L * 0.72); m.castShadow = true; m.frustumCulled = false; if (q < 0) m.scale.x = -1; w.scale.setScalar(s.B / 0.335 * (s === made[1] ? 1.02 : 1)); w.add(m); w.userData.side = q; bones[BODY].add(w); wings.push(w); }
       g.dispose();
     };
+    /** Places on the coat where mud or foam can sit: what carries it, where, which way is out, how big. */
+    self.skin = () => {
+      const out = [], r = L.rng(77), at = (bone, joint, from, dir, size) => { const o = V(...from).addScaledVector(dir, 0.9); for (let j = 0; j < 40; j++) { const q = s.F(o.x, o.y, o.z); if (q < 0.004) break; o.addScaledVector(dir, -q * 0.85); } out.push({ bone, p: o.sub(V(...joint)), n: dir.clone(), s: size }); };
+      for (let i = 0; i < 20; i++) { const side = i % 2 ? 1 : -1, z = lerp(-s.L - s.B * 0.55, s.L + s.B * 0.35, (i >> 1) / 9 * 0.92 + r() * 0.08), a = side * (0.62 + r() * 1.35); at(bones[BODY], [0, s.H, 0], [0, s.H, z], V(sin(a), cos(a), 0), s.B * (0.3 + r() * 0.24)); }
+      for (const q of [1, -1]) { at(bones[HEAD], s.J, s.C, V(q * 0.8, 0.62, 0.05).normalize(), 0.062 * s.hs); at(bones[HEAD], s.J, s.c(0, -0.08, 0.2), V(q * 0.75, 0.3, 0.5).normalize(), 0.05 * s.hs); }
+      s.legs.forEach((l, q) => at(bones[LEG + q * 2], [l.x, l.hip, l.z], [l.x, lerp(l.hip, l.knee, 0.55), l.z], V(Math.sign(l.x), 0, 0.25 * (q < 2 ? 1 : -1)).normalize(), 0.075)); return out;
+    };
+    let shawl = null; self.scarf = on => {
+      if (shawl) { shawl.parent && shawl.parent.remove(shawl); shawl.geometry.dispose(); shawl = null; } if (!on) return; const d = V(s.J[0] - s.N[0], s.J[1] - s.N[1], s.J[2] - s.N[2]), r = lerp(s.B * 0.66, 0.165 * s.hs, 0.4) + 0.045, c = new T.Color(0xff4f6d), w = new T.Color(0xffffff);
+      const ring = K.paint(new T.TorusGeometry(r, 0.062, 10, 30), c), col = ring.attributes.color, p = ring.attributes.position; for (let i = 0; i < p.count; i++) if (Math.floor((Math.atan2(p.getY(i), p.getX(i)) + PI) / (PI / 5)) % 2) col.setXYZ(i, w.r, w.g, w.b); ring.applyQuaternion(new T.Quaternion().setFromUnitVectors(V(0, 0, 1), d.clone().normalize())); ring.translate(d.x * 0.4, d.y * 0.4, d.z * 0.4);
+      const x = r * 0.72, y = d.y * 0.32, z = d.z * 0.4 + r * 0.8, tails = [0.1, -0.03].map((q, i) => K.lock([V(x + q, y, z), V(x + q + 0.05, y - 0.16, z + 0.07), V(x + q + 0.04, y - 0.33 - i * 0.06, z + 0.03)], t => 0.055 * (0.8 + t * 0.35), t => (Math.floor(t * 6) % 2 ? w : c), { flat: 0.4, seg: 10, sway: 0.5 })); shawl = new T.Mesh(K.merge([ring, ...tails]), matHair); shawl.castShadow = true; shawl.frustumCulled = false; bones[NECK].add(shawl);
+    };
     /** Where the child sits. */
     self.seat = () => ({ bone: bones[BODY], y: s.back - s.H + 0.03, z: -0.05 });
     self.mouthAt = o => { o.set(...s.c(0, -0.16, 0.52)).sub(V(...s.J)); return bones[HEAD].localToWorld(o); };

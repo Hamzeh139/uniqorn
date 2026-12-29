@@ -64,11 +64,13 @@
     // ================================================================ the toy, and the castle behind it
     const box = $('activity'), btn = { leave: $('leaveToy'), replay: $('replayToy'), sky: $('toySky'), ride: $('skyRide'), castle: $('toCastle'), food: $('toyFood'), choices: $('choices') }, hand = document.createElement('div');
     hand.id = 'toyHand'; hand.setAttribute('aria-hidden', 'true'); hand.innerHTML = $('hand').innerHTML; box.append(hand); btn.sky.innerHTML = MOON; btn.ride.innerHTML = WING; $('clearingBtn').innerHTML = dragon ? PRINT : ROAD;
-    let stage = null, toy = null, castle = null, court = false, size = [1, 1, 1], family = [], open = false; const p = V(0, 0, 0);
-    self.isOpen = () => open;
-    function build() { if (stage) return; stage = new UF.Stage({ dragon, sound, reduced: api.reduced }); toy = new (dragon ? UF.Clay : UF.Parade)({ stage, sound, reduced: api.reduced }); toy.onCreate = c => { save.creation = c; api.keep(); buttons(); }; toy.onTreat = () => { api.treat(null); btn.food.hidden = true; }; }
+    let stage = null, toy = null, toys = {}, castle = null, court = false, size = [1, 1, 1], family = [], open = false; const p = V(0, 0, 0);
+    let shown = -1; self.isOpen = () => open;
+    function build(kind) {
+      if (!stage) stage = new UF.Stage({ dragon, sound, reduced: api.reduced }); if (toys[kind]) { toy = toys[kind]; return; }
+      toy = toys[kind] = new (kind === 'bath' ? UF.Bath : dragon ? UF.Clay : UF.Parade)({ stage, sound, reduced: api.reduced }); toy.onClean = () => { api.washed(); buttons(); }; toy.onCreate = c => { save.creation = c; api.keep(); buttons(); }; toy.onTreat = () => { api.treat(null); btn.food.hidden = true; }; }
     function buttons() {
-      btn.castle.hidden = court || !save.creation; btn.ride.hidden = court || !toy.skyRide || !save.creation; btn.replay.hidden = !court && !save.creation;
+      const made = toy.bath ? toy.resting() : !!save.creation; btn.castle.hidden = court || toy.bath || !made; btn.ride.hidden = court || !toy.skyRide || !made; btn.replay.hidden = !court && !made;
       [...btn.choices.children].forEach((b, i) => { b.setAttribute('aria-pressed', String(toy.selected() === i)); });
     }
     function fit() {
@@ -78,15 +80,16 @@
     }
     self.resize = (w, h, ratio) => { size = [w, h, ratio]; fit(); };
     function toToy() {
-      court = false; box.classList.remove('court'); stage.borrow(family); stage.setNight(api.isNight(), true); stage.decorate(save.decorations); const treat = api.treat();
-      toy.start({ creation: save.creation, family, food: treat, design: api.design() });
+      court = false; box.classList.remove('court'); stage.borrow(family); stage.setNight(api.isNight(), true); stage.decorate(save.decorations); const treat = toy.bath ? null : api.treat();
+      toy.start({ creation: save.creation, family, food: treat, design: api.design(), coat: api.coat });
       btn.choices.textContent = ''; toy.choices.forEach(({ label, svg }, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'round mid'; b.dataset.i = i; b.setAttribute('aria-label', label); b.innerHTML = svg; btn.choices.append(b); });
       btn.food.hidden = !treat; if (treat) api.food(btn.food, treat); buttons(); fit();
     }
-    self.enter = () => { open = true; box.hidden = false; family = api.family(); build(); toToy(); };
+    /** kind: 'make' for the parade or the clay, 'bath' for the tub. */
+    self.enter = (kind = 'make') => { open = true; box.hidden = false; family = api.family(); build(kind); toToy(); };
     function stopToy() { toy.leave(); stage.giveBack(); }
     self.leave = () => { if (!open) return; if (court) castle.leave(); else stopToy(); open = court = false; box.classList.remove('court'); box.hidden = true; family = []; self.refresh(); };
-    self.toCastle = () => { if (court || !save.creation) return; stopToy(); if (!castle) castle = UF.Castle({ dragon, sound, reduced: api.reduced }); court = true; box.classList.add('court'); castle.start(save.creation, family); buttons(); fit(); };
+    self.toCastle = () => { if (court || toy.bath || !save.creation) return; stopToy(); if (!castle) castle = UF.Castle({ dragon, sound, reduced: api.reduced }); court = true; box.classList.add('court'); castle.start(save.creation, family); buttons(); fit(); };
     self.fromCastle = () => { if (!court) return; castle.leave(); toToy(); };
     self.inCastle = () => court;
 
@@ -103,7 +106,7 @@
     // --- each moment
     self.update = dt => {
       if (court) { castle.update(dt); hand.classList.remove('on'); return; }
-      stage.update(dt); toy.update(dt); btn.replay.classList.toggle('call-me', toy.resting()); const h = toy.hint(); hand.classList.toggle('on', !!h);
+      stage.update(dt); toy.update(dt); btn.replay.classList.toggle('call-me', toy.resting()); if (toy.bath && toy.selected() !== shown) { shown = toy.selected(); buttons(); } const h = toy.hint(); hand.classList.toggle('on', !!h);
       if (h) { p.set(h.x, h.y, h.z).project(stage.camera); hand.style.transform = `translate(${((p.x + 1) / 2 * size[0]).toFixed(1)}px, ${((1 - p.y) / 2 * size[1]).toFixed(1)}px)`; }
     };
     self.draw = renderer => { if (court) renderer.render(castle.scene, castle.camera); else renderer.render(stage.scene, stage.camera); };

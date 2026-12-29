@@ -292,7 +292,7 @@
       d = L.fixDesign(d);
       if (self.design && Object.keys(d).every(k => self.design[k] === d[k])) return;
       self.design = d;
-      s = self.spec = { ...SHAPES[opts.shape ?? d.shape] };
+      s = self.spec = { ...SHAPES[opts.shape ?? d.shape], shape: d.shape };
       s.C = [0, s.H + s.width * 0.12 + s.neck, s.length * 0.54 + 0.29];
       s.tall = s.C[1] + 0.58 * s.hs;
       base = new T.Color(D.body[d.body] === 'rainbow' ? 0x85dcbd : D.body[d.body]);
@@ -310,6 +310,17 @@
       if (self.onRebuild) self.onRebuild();
     };
     self.seat = () => ({ bone: body, y: s.width + 0.08, z: -0.15 });
+    /** Places where mud or foam can sit, as on the unicorn. */
+    self.skin = () => {
+      const { surface } = torso(opts.shape ?? s.shape), out = [], r = L.rng(77);
+      for (let i = 0; i < 20; i++) { const side = i % 2 ? 1 : -1, z = lerp(-s.length * 0.78, s.length * 0.62, (i >> 1) / 9 * 0.92 + r() * 0.08), a = side * (0.65 + r() * 1.3), n = V(sin(a), cos(a), 0), o = n.clone().multiplyScalar(s.width * 1.7); o.z = z; for (let j = 0; j < 30; j++) { const q = surface(o.x, o.y, o.z); if (q < 0.005) break; o.addScaledVector(n, -q * 0.8); } out.push({ bone: body, p: o, n, s: s.width * (0.26 + r() * 0.2) }); }
+      for (const q of [1, -1]) out.push({ bone: neck, p: V(q * s.width * 0.66, s.neck * 0.42, 0.09), n: V(q, 0, 0), s: 0.07 });
+      legs.forEach(l => { const w = l.rear ? 0.18 : 0.145, q = Math.sign(l.hip.position.x); out.push({ bone: l.hip, p: V(q * w, -l.upper * 0.4, 0), n: V(q, 0, 0), s: 0.075 }); }); return out;
+    };
+    let shawl = null; self.scarf = on => {
+      if (shawl) { shawl.parent && shawl.parent.remove(shawl); shawl.geometry.dispose(); shawl = null; } if (!on) return; const r = s.width * 0.7 + 0.04, c = new T.Color(0xff5c4d), w = new T.Color(0xffffff), g = K.paint(new T.TorusGeometry(r, 0.07, 10, 30), c), a = g.attributes.color, p = g.attributes.position; for (let i = 0; i < p.count; i++) if (Math.floor((Math.atan2(p.getY(i), p.getX(i)) + PI) / (PI / 5)) % 2) a.setXYZ(i, w.r, w.g, w.b); K.put(g, 0, s.neck * 0.36, 0.06, 1, PI / 2 + 0.28);
+      const tail = K.lock([V(r * 0.7, s.neck * 0.3, r * 0.85), V(r * 0.8, s.neck * 0.3 - 0.2, r + 0.1), V(r * 0.75, s.neck * 0.3 - 0.42, r + 0.02)], t => 0.065 * (0.8 + t * 0.35), t => (Math.floor(t * 6) % 2 ? w : c), { flat: 0.4, seg: 10 }); tail.deleteAttribute('aSway'); shawl = new T.Mesh(K.merge([g, tail]), toy); shawl.castShadow = true; neck.add(shawl);
+    };
     self.mouthAt = o => head.localToWorld(o.set(0, -0.20, 0.69));
     self.headAt = o => head.localToWorld(o.set(0, 0, 0.13));
     self.hornAt = o => hornTip.localToWorld(o.set(0, 0, 0));

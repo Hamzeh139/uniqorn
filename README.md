@@ -1,4 +1,4 @@
-# Forest Friends · V3
+# Forest Friends · V4
 
 Choose a picture on every launch. **Girl** opens the original Unicorn Forest. **Boy** opens the dragon adventure with six friendly dinosaurs. Each player has a separate local save. Use the house button to choose again.
 
@@ -16,6 +16,10 @@ Choose a picture on every launch. **Girl** opens the original Unicorn Forest. **
 - **Moon**: night. Wait a little and your companion falls asleep.
 - Walk through a **colour pond** and the mane or crest changes colour.
 - Follow the **golden butterfly** to the stars. If it flies out of sight, tap its picture at the edge of the screen. Seven stars paint a second rainbow and bring a **baby unicorn or dragon** until five babies have joined that player.
+- **Weather button** (top right, the picture shows what comes next):
+  - **Rain**: puddles grow. Tap one to jump in. A muddy friend gets a **bathtub button**: rub with sponge, shower and brush, just keep rubbing.
+  - **Sunshine after rain**: the rainbow comes down into the meadow. Tap it and slide over.
+  - **Snow**: footprints, a frozen lake to twirl on, and heaps of snow. Three taps make a snow friend.
 - **Big flower** or **clay footprint** near the start, or its picture on the left: opens a toy of your own.
   - Girl: **draw on the grass**. Flowers grow under the finger and the whole family parades along the road, even through the air with the wing.
   - Boy: **shape clay dinosaurs** with the three pictures, then tap them to teach them moves. Everybody copies.
@@ -33,7 +37,7 @@ On a computer: click, or arrow keys, `Space` jump, `E` on and off, `F` fly, `C` 
 ## For developers
 
 Plain HTML, CSS and JavaScript with Three.js r159, no build step, built the same way as
-[OUTRUN LIGHT](https://github.com/Hamzeh139/OUTRUN-LIGHT). Every model and sound is made in code. The original design is in [PLAN.md](PLAN.md). [V2](PLAN_V2.md) added the second world. [V3 · The Moonlight Parade](PLAN_V3.md) is the current release: flower parades, a clay dinosaur workshop and the castle show.
+[OUTRUN LIGHT](https://github.com/Hamzeh139/OUTRUN-LIGHT). Every model and sound is made in code. The original design is in [PLAN.md](PLAN.md). [V2](PLAN_V2.md) added the second world. [V3 · The Moonlight Parade](PLAN_V3.md) added flower parades, a clay dinosaur workshop and the castle show. [V4 · Sunshine, Rain and Snow](PLAN_V4.md) is the current release.
 
 ```bash
 python3 -m http.server 8000   # then open http://localhost:8000

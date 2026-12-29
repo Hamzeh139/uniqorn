@@ -61,13 +61,15 @@
     self.fx = new UF.Fx(scene);
 
     // ---------------------------------------------------------------- camera
+    // The bath is looked at from nearer than the lawn.
+    const near = [[-2.5, 0, 1.5], [2.5, 0, 1.5], [-2.9, 0, -1.4], [2.9, 0, -1.4], [-1.5, 2.85, 0], [1.5, 2.85, 0]].map(p => V(...p)); self.close = false;
     const corners = [[-4.5, 0, 2.9], [4.5, 0, 2.9], [-5, 0, -3], [5, 0, -3], [-4.4, 1.7, -2.9], [4.4, 1.7, -2.9]].map(p => V(...p)), q = V(0, 0, 0), look = V(0, 0.2, 0), back = V(0, 0.56, 0.83).normalize(); const high = V(9, 0, -24); let W = 1, H = 1;
     /** w, h: the screen. top, bottom: pixels that belong to the buttons. The sky gets at least a quarter of the screen. */
     self.fit = (w, h, ratio, top, bottom) => {
-      W = w; H = h; camera.aspect = w / h; camera.clearViewOffset(); top = Math.max(top, h * 0.27); let lo = 0, hi = 0;
+      W = w; H = h; camera.aspect = w / h; camera.clearViewOffset(); const shown = self.close ? near : corners; top = Math.max(top, h * (self.close ? 0.1 : 0.27)); let lo = 0, hi = 0;
       for (let d = 7; d < 60; d += 0.25) {
         camera.position.copy(look).addScaledVector(back, d); camera.lookAt(look); camera.updateProjectionMatrix(); camera.updateMatrixWorld(); lo = 9; hi = -9; let wide = 0;
-        for (const p of corners) { q.copy(p).project(camera); lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); wide = Math.max(wide, Math.abs(q.x)); }
+        for (const p of shown) { q.copy(p).project(camera); lo = Math.min(lo, q.y); hi = Math.max(hi, q.y); wide = Math.max(wide, Math.abs(q.x)); }
         if (wide < 0.97 && hi - lo < 2 - 2 * (top + bottom) / h) break;
       }
       // Put the lawn in the middle of what the buttons and the sky leave free.

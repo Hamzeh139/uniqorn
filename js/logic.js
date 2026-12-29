@@ -26,6 +26,13 @@
   ];
   /** The family clearing: beside the first path, in the first picture. No tree grows this close to the middle. */
   L.CLEARING = { x: -5.3, z: 9.2, r: 3.3 };
+  /** Puddles that grow when it rains: four near the start, six along the path. */
+  L.PUDDLES = [[-1.8, 3.4, 1.1], [6.8, 0.6, 1.3], [-7.2, -2.2, 1.2], [1.4, -7, 1.4]].concat([0.35, 1.45, 2.5, 3.55, 4.75, 5.8].map((a, i) => { const r = 42 + 5 * Math.sin(3 * a + 1) + 3 * Math.sin(5 * a); return [Math.cos(a) * r, Math.sin(a) * r, 1.15 + (i % 3) * 0.12]; })).map(([x, z, r]) => ({ x, z, r }));
+  /** Heaps of snow that want to become somebody. */
+  L.HEAPS = [{ x: 6.4, z: 5.0 }, { x: -11, z: 2.6 }, { x: -3.4, z: -10.5 }];
+  /** The rainbow slide: from one foot to the other over the open meadow. */
+  L.SLIDE = { a: [-0.6, 13.6], b: [11.9, 7.4], high: 5.6 };
+  L.slideAt = u => { const { a, b, high } = L.SLIDE, x = L.lerp(a[0], b[0], u), z = L.lerp(a[1], b[1], u), g = L.lerp(L.height(a[0], a[1]), L.height(b[0], b[1]), u); return { x, z, y: g + high * 4 * u * (1 - u), rise: high * 4 * (1 - 2 * u) / Math.hypot(b[0] - a[0], b[1] - a[1]) }; };
   L.SPOTS = { apple: { x: -27, z: 7, r: 6 }, mushrooms: { x: -3, z: -26, r: 6 }, mushrooms2: { x: -22, z: 62, r: 6 } };
 
   const S = L.smooth;

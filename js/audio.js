@@ -32,6 +32,11 @@
       bell: t => { [0, 0.2, 0.4].forEach((q, i) => { [1, 2.76, 5.4].forEach((m, k) => { const g = tone('sine', 1180 * m * (i % 2 ? 1.12 : 1), t + q, 0.002, 0.8 / (k + 1), 0.15 / (k + 1)); g.connect(echo); }); }); },
       star: t => { [72, 76, 79, 84, 88].forEach((n, i) => box(hz(n + 12), t + i * 0.07, 0.24, out)); },
       note: (t, n) => { box(hz([72, 74, 76, 79, 81, 84, 86][n % 7]), t, 0.4, out); box(hz([76, 77, 79, 83, 84, 88, 91][n % 7]), t + 0.11, 0.3, out); box(hz(96), t + 0.22, 0.14, out); },
+      splat: t => { hiss(t, 0.22, 0.5, 'lowpass', 900, 1, 180); tone('sine', 240, t, 0.005, 0.2, 0.4, out, 70); hiss(t + 0.08, 0.3, 0.2, 'bandpass', 1500, 0.8, 500); },
+      crunch: t => { hiss(t, 0.06, 0.13, 'bandpass', 2600, 1.2, 1500); hiss(t + 0.05, 0.05, 0.08, 'bandpass', 1900, 1.4); },
+      snowpop: (t, n) => { tone('sine', 300 * (1 + (n || 1) * 0.25), t, 0.005, 0.14, 0.3, out, 620 * (1 + (n || 1) * 0.25)); hiss(t, 0.12, 0.16, 'bandpass', 2200, 1); },
+      whee: t => { tone('triangle', 420, t, 0.08, 0.9, 0.16, out, 1250); tone('sine', 1250, t + 0.95, 0.03, 0.8, 0.16, out, 380); },
+      scrub: t => { hiss(t, 0.09, 0.14, 'bandpass', 1700 + Math.random() * 900, 2.4, 1200); }, shower: t => { hiss(t, 0.16, 0.12, 'highpass', 2600, 0.7); if (Math.random() < 0.3) tone('sine', 700 + Math.random() * 600, t, 0.004, 0.06, 0.07, out, 1500); },
       /** One flower. The higher it grows on the lawn, the higher it sings. */
       petal: (t, n) => box(hz([60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84][n % 11]), t, 0.2, out),
       magic: t => { for (let i = 0; i < 12; i++) box(hz(72 + [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)), t + i * 0.045, 0.14, out); },
@@ -51,6 +56,8 @@
       rocket: t => { hiss(t, 0.45, 0.14, 'bandpass', 700, 1, 2600); hiss(t + 0.5, 0.4, 0.2, 'lowpass', 1600, 0.7, 200); },
       sun: t => [67, 72, 76, 79].forEach((n, i) => box(hz(n), t + i * 0.12, 0.25, out)), moon: t => [79, 76, 72, 67].forEach((n, i) => box(hz(n), t + i * 0.16, 0.25, out))
     };
+    // --- rain on the leaves: one soft noise that never stops while it rains. Little bells when it snows.
+    let sky = 0, patter = null; self.weather = k => { sky = k; if (!c) return; if (!patter) { if (k !== 1) return; const s = c.createBufferSource(), b = c.createBiquadFilter(); patter = c.createGain(); s.buffer = noise; s.loop = true; b.type = 'bandpass'; b.frequency.value = 1500; b.Q.value = 0.4; patter.gain.value = 0; s.connect(b); b.connect(patter); patter.connect(out); s.start(); } patter.gain.setTargetAtTime(k === 1 ? 0.075 : 0, c.currentTime, 0.7); };
     self.play = (name, v) => { if (ok()) S[name](c.currentTime + 0.01, v); };
 
     // --- the music box: four soft chords, a tune that never quite repeats
@@ -61,6 +68,7 @@
       while (next < now + 0.25) {
         const bar = DAY[Math.floor(step / 8) % 4], s = step % 8, v = night ? 0.75 : 1;
         if (s === 0) { tone('sine', hz(bar[0]), next, 0.05, beat() * 7, 0.3 * v, music); tone('triangle', hz(bar[0] + 12), next, 0.05, beat() * 6, 0.07 * v, music); }
+        if (sky === 2 && s % 2 === 0) { hiss(next, 0.05, 0.035, 'highpass', 7500, 1); if (s % 4 === 0) tone('sine', hz(bar[1][0] + 36), next, 0.002, 0.25, 0.03, music); }
         if (s % 2 === 0) box(hz(bar[1][(s / 2) % 3]), next, 0.13 * v, music);
         if (Math.random() < (s % 2 ? 0.28 : 0.6) * (night ? 0.6 : 1) && Math.floor(step / 64) % 3 !== 2) { last = Math.max(0, Math.min(5, last + Math.floor(Math.random() * 4) - 1 - (last > 3 ? 1 : 0))); box(hz(bar[1][last] + 12), next, 0.2 * v, music); }
         step++; next += beat();

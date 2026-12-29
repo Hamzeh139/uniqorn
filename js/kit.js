@@ -161,6 +161,9 @@
     };
     return m;
   };
+  /** Snow settles on whatever faces up. snow: a shared { value } from 0 to 1. */
+  K.SNOWCAP = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),smoothstep(.12,.55,vUpw+uSnow*.25-.12)*uSnow);';
+  K.snowy = (m, snow) => { m.onBeforeCompile = s => { s.uniforms.uSnow = snow; s.vertexShader = 'varying float vUpw;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vUpw=objectNormal.y;'); s.fragmentShader = 'varying float vUpw; uniform float uSnow;\n' + s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n ' + K.SNOWCAP); }; m.customProgramCacheKey = () => 'snowy'; return m; };
   /** Painted things that shine in their own colour after dark. glow: a shared { value }. */
   K.lantern = glow => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => { s.uniforms.uGlow = glow; s.fragmentShader = 'uniform float uGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*uGlow;'); }; m.customProgramCacheKey = () => 'lantern'; return m; };
   /** A soft light around the outline, as on a toy in a bright room. */

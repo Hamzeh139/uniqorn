@@ -63,3 +63,13 @@ test('the game uses nothing that an iPad with iOS 15.0 does not know', () => {
     assert.equal(found && found[0], null, file);
   }
 });
+
+test('puddles, snow heaps and the rainbow slide stand in open places', () => {
+  const trees = L.trees(7), dry = (x, z, r) => L.PONDS.every(p => Math.hypot(p.x - x, p.z - z) > p.r + r), free = (x, z, r) => trees.every(t => Math.hypot(t.x - x, t.z - z) > r);
+  assert.equal(L.PUDDLES.length, 10);
+  for (const p of L.PUDDLES) { assert.ok(dry(p.x, p.z, p.r), 'puddle in a pond'); assert.ok(free(p.x, p.z, p.r + 0.7), 'puddle under a tree'); assert.ok(Math.hypot(p.x, p.z) < L.EDGE - 4); }
+  for (const h of L.HEAPS) { assert.ok(dry(h.x, h.z, 1.5)); assert.ok(free(h.x, h.z, 2.5)); assert.ok(Math.hypot(h.x - L.CLEARING.x, h.z - L.CLEARING.z) > L.CLEARING.r + 1); for (const p of L.PUDDLES) assert.ok(Math.hypot(h.x - p.x, h.z - p.z) > p.r + 1); }
+  const { a, b, high } = L.SLIDE; for (const f of [a, b]) { assert.ok(dry(f[0], f[1], 2)); assert.ok(free(f[0], f[1], 1.6)); }
+  for (const [u, f] of [[0, a], [1, b]]) { const p = L.slideAt(u); assert.ok(Math.hypot(p.x - f[0], p.z - f[1]) < 1e-9); assert.ok(Math.abs(p.y - L.height(f[0], f[1])) < 1e-9, 'it starts and ends on the ground'); }
+  for (let u = 0.12; u < 0.89; u += 0.04) { const p = L.slideAt(u); assert.ok(p.y > L.height(p.x, p.z) + 0.6, 'never through the ground'); } assert.ok(Math.abs(L.slideAt(0.5).rise) < 1e-9 && L.slideAt(0.5).y > high);
+});
