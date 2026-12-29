@@ -5,6 +5,7 @@
   if (!T) return;
   const V = K.V, PI = Math.PI, sin = Math.sin, max = Math.max, lerp = L.lerp, clamp = L.clamp, smooth = L.smooth, put = K.put, ball = K.ball;
 
+  const UPPER = 0.155, LOWER = 0.17, SHOE_Y = 0.045;
   // hair: 0 pigtails, 1 long, 2 curls, 3 short, 4 bob with a bow, 5 buns
   const KIDS = [
     { skin: 0xffd9bd, hair: 0x7a4a2b, style: 0, top: 0xff6fae, low: 0xffb3d4, eye: '#6b4a2a' },
@@ -38,7 +39,7 @@
     const mesh = (g, m, at) => { const o = new T.Mesh(g, m); o.castShadow = true; o.frustumCulled = false; at.add(o); made.push(o); return o; };
     self.setLook = i => {
       root.clear(); made.forEach(m => m.geometry.dispose()); made = []; if (open) { open.dispose(); shut.dispose(); }
-      const k = KIDS[i] || KIDS[0], col = c => () => new T.Color(c), lockOf = (pts, r, c, o) => K.lock(pts.map(p => V(...p)), t => r * (0.7 + 0.5 * sin(PI * clamp(t * 0.8 + 0.15, 0, 1))) * Math.pow(max(0, 1 - Math.pow(t, 3.4)), 0.55), col(c), o), hairTop = new T.Color(k.hair).lerp(new T.Color(0xffffff), 0.22);
+      const k = KIDS[i] || KIDS[0], col = c => () => new T.Color(c), lockOf = (pts, r, c, o) => K.lock(pts.map(p => V(...p)), t => r * (0.7 + 0.5 * sin(PI * clamp(t * 0.8 + 0.15, 0, 1))) * Math.pow(max(0, 1 - Math.pow(t, 3.4)), 0.55), col(c), o), hairTop = new T.Color(k.hair).lerp(new T.Color(0xffffff), 0.05);
       hips = new T.Group(); hips.position.y = 0.37; root.add(hips); torso = new T.Group(); hips.add(torso);
       // a dress, or a shirt and shorts
       const pts = k.style === 3 ? [[0.14, -0.06], [0.145, 0.05], [0.13, 0.2], [0.09, 0.29], [0, 0.31]] : [[0.0, -0.085], [0.225, -0.09], [0.235, -0.07], [0.17, 0.06], [0.125, 0.17], [0.115, 0.24], [0.075, 0.3], [0, 0.315]];
@@ -56,6 +57,8 @@
       h.push(put(ball(1, k.hair, hairTop, 16), 0, 0.17, -0.07, [R * 1.03, R * 0.95, R * 0.86]));
       for (let j = 0; j < 6; j++) { const u = j / 5 * 2 - 1; h.push(lockOf([[u * 0.05, 0.42, 0.03], [u * 0.13, 0.405, 0.13], [u * 0.185, 0.345 - Math.abs(u) * 0.03, 0.2 - Math.abs(u) * 0.055], [u * 0.215, 0.29 - Math.abs(u) * 0.07, 0.205 - Math.abs(u) * 0.09]], 0.052, k.hair, { sway: 0, seg: 7, sides: 7 })); }
       for (let j = 0; j < 7; j++) { const u = j / 6 * 2 - 1, w = Math.sqrt(1 - u * u * 0.75); h.push(lockOf([[u * 0.04, 0.425, -0.05], [u * 0.16, 0.36, -0.06 - w * 0.13], [u * 0.215, 0.2, -0.06 - w * 0.165], [u * 0.18, k.style === 3 ? 0.06 : 0.0, -0.045 - w * 0.11]], 0.064, k.hair, { sway: 0, seg: 9, sides: 7 })); }
+      // over the temples and across the crown, so that no side of the head looks bare
+      for (const s of [1, -1]) for (let j = 0; j < 4; j++) h.push(lockOf([[s * 0.03, 0.425, 0.05 - j * 0.045], [s * 0.15, 0.4 - j * 0.004, 0.075 - j * 0.055], [s * 0.225, 0.29, 0.085 - j * 0.06], [s * 0.232, 0.17 + (j ? 0 : 0.03), 0.055 - j * 0.055]], 0.056, k.hair, { sway: 0, seg: 8, sides: 7 }));
       for (const s of [1, -1]) {
         if (k.style === 0) { h.push(lockOf([[s * 0.2, 0.27, -0.05], [s * 0.31, 0.29, -0.06], [s * 0.36, 0.18, -0.06], [s * 0.35, 0.05, -0.05], [s * 0.39, -0.03, -0.04]], 0.075, k.hair, { phase: s, seg: 12 })); h.push(put(UF.bow(0xffffff, 0.045), s * 0.235, 0.285, -0.04, 1, 0, s * 1.2)); }
         if (k.style === 2) for (let j = 0; j < 5; j++) h.push(put(ball(0.095, k.hair, hairTop, 10), s * (0.13 + (j % 2) * 0.08), 0.38 - j * 0.075, -0.05 - (j % 3) * 0.05));
@@ -70,19 +73,49 @@
       mesh(K.merge(h), matHair, head);
       // arms and legs hang from their joints
       arms = [1, -1].map(s => { const a = new T.Group(); a.position.set(s * 0.115, 0.245, 0); torso.add(a); const g = K.merge([K.lock([V(0, 0, 0), V(s * 0.02, -0.1, 0), V(s * 0.025, -0.2, 0.01)], () => 0.036, col(k.skin), { seg: 6, sides: 9 }), put(ball(0.045, k.skin, undefined, 10), s * 0.026, -0.225, 0.012), put(ball(0.058, k.top, undefined, 10), 0, -0.012, 0, [1, 1.05, 1])]); g.deleteAttribute('aSway'); mesh(g, mat, a); return a; });
-      legs = [1, -1].map(s => { const a = new T.Group(); a.position.set(s * 0.075, 0, 0); hips.add(a); const g = K.merge([K.lock([V(0, 0.02, 0), V(0, -0.14, 0), V(0, -0.31, 0)], () => 0.049, t => new T.Color(t > 0.62 ? 0xffffff : k.skin), { seg: 9, sides: 9 }), put(ball(0.065, k.style === 3 ? 0xff5c5c : 0xff5c9d, undefined, 12), 0, -0.325, 0.025, [0.92, 0.72, 1.35])]); g.deleteAttribute('aSway'); mesh(g, mat, a); return a; });
+      legs = [1, -1].map(s => {
+        const hip = new T.Group(), knee = new T.Group(), shoe = new T.Group();
+        hip.position.x = s * 0.075; knee.position.y = -UPPER; shoe.position.y = -LOWER;
+        hip.add(knee); knee.add(shoe); hips.add(hip);
+        const thigh = K.lock([V(0, 0.02, 0), V(0, -0.07, 0), V(0, -UPPER - 0.025, 0)], () => 0.049, col(k.skin), { seg: 6, sides: 9 });
+        const shin = K.lock([V(0, 0.021, 0), V(0, -0.065, 0), V(0, -LOWER + 0.005, 0)], () => 0.047, t => new T.Color(t > 0.22 ? 0xffffff : k.skin), { seg: 6, sides: 9 });
+        thigh.deleteAttribute('aSway'); shin.deleteAttribute('aSway');
+        mesh(thigh, mat, hip); mesh(shin, mat, knee);
+        mesh(put(ball(0.065, k.style === 3 ? 0xff5c5c : 0xff5c9d, undefined, 12), 0, 0, 0.025, [0.92, 0.72, 1.35]), mat, shoe);
+        return { hip, knee, shoe };
+      });
       self.hand = new T.Group(); self.hand.position.set(0.026, -0.27, 0.03); arms[0].add(self.hand);
     };
-    let phase = 0, move = 0, rideW = 0, clock = 0, blink = 2, smile = 0, waveT = 0, cheerT = 0, giveT = 0, air = 0; const A = L.damp;
+    let phase = 0, move = 0, rideW = 0, clock = 0, blink = 2, smile = 0, waveT = 0, cheerT = 0, giveT = 0, air = 0;
+    const A = L.damp, target = V(0, 0, 0), angles = V(0, 0, 0), armSwing = [0, 0];
     self.wave = t => { waveT = t || 1.6; smile = max(smile, 1.6); }; self.cheer = t => { cheerT = t || 1.6; smile = max(smile, 2); }; self.give = t => { giveT = t || 1.5; };
-    /** m: speed, ride, gallop (0..1), air, fly */
+    /** m: speed, ride, gallop (0..1), phase (companion stride), air, fly */
     self.update = (dt, m) => {
-      clock += dt; move = A(move, smooth(0.1, 1.4, m.speed || 0), 10, dt); rideW = A(rideW, m.ride ? 1 : 0, 14, dt); air = A(air, m.air ? 1 : 0, 10, dt); phase += dt * (m.speed || 0) * 2.9; waveT = max(0, waveT - dt); cheerT = max(0, cheerT - dt); giveT = max(0, giveT - dt); smile = max(0, smile - dt); matHair.userData.wind.value = A(matHair.userData.wind.value, clamp((m.speed || 0) / 11, 0, 1), 4, dt);
-      const walk = m.ride ? 0 : move, w = sin(phase), breathe = sin(clock * 2) * 0.012, bounce = m.ride ? Math.abs(sin(clock * 9)) * 0.05 * (m.gallop || 0) : Math.abs(w) * 0.035 * walk;
-      hips.position.y = lerp(0.37, 0.04, rideW) + bounce; torso.rotation.set(lerp(0.12 * walk, 0.12 + 0.22 * (m.gallop || 0), rideW), 0, 0); torso.scale.y = 1 + breathe; head.rotation.set(-0.08 * walk - 0.16 * rideW * (m.gallop || 0), sin(clock * 0.6) * 0.18 * (1 - walk), w * 0.05 * walk);
-      legs.forEach((l, i) => { const s = i ? -1 : 1; l.rotation.set(lerp(-s * w * 0.85 * walk + air * (i ? 0.5 : -0.5), -0.55, rideW), 0, s * 0.92 * rideW); });
+      const speed = m.speed || 0, run = smooth(1.8, 3.7, speed);
+      const stride = lerp(0.56, 1.07, run), stance = lerp(0.61, 0.34, run);
+      clock += dt;
+      move = A(move, smooth(0.1, 1, speed), 10, dt); rideW = A(rideW, m.ride ? 1 : 0, 14, dt); air = A(air, m.air ? 1 : 0, 10, dt);
+      if (!m.ride && !m.air) phase = (phase + dt * Math.min(speed / stride, 3.8)) % 1;
+      waveT = max(0, waveT - dt); cheerT = max(0, cheerT - dt); giveT = max(0, giveT - dt); smile = max(0, smile - dt);
+      matHair.userData.wind.value = A(matHair.userData.wind.value, clamp(speed / 11, 0, 1), 4, dt);
+      const walk = move * (1 - air) * (1 - rideW), w = sin(phase * PI * 2), breathe = sin(clock * 2) * 0.012;
+      const bounce = (0.5 + 0.5 * sin((m.phase ?? 0) * PI * 2 + 0.7)) * 0.05 * (m.gallop || 0);
+      const pelvis = 0.37 - walk * (lerp(0.066, 0.097, run) + 0.01 * Math.cos(phase * PI * 4));
+      hips.position.y = lerp(pelvis, 0.04 + bounce, rideW);
+      torso.rotation.set(lerp((0.04 + 0.12 * run) * walk, 0.12 + 0.22 * (m.gallop || 0), rideW), 0, w * 0.035 * walk);
+      torso.scale.y = 1 + breathe; head.rotation.set(-0.08 * walk - 0.16 * rideW * (m.gallop || 0), sin(clock * 0.6) * 0.18 * (1 - walk), w * -0.04 * walk);
+      legs.forEach(({ hip, knee, shoe }, i) => {
+        const s = i ? -1 : 1;
+        K.groundStep(phase + i * 0.5, stance, stride * walk, lerp(0.065, 0.13, run) * walk, target);
+        armSwing[i] = clamp(target.z / 0.18, -1, 1) * lerp(0.43, 0.73, run);
+        target.y += SHOE_Y - pelvis;
+        K.legAngles(target, UPPER, LOWER, 1, angles);
+        hip.rotation.set(lerp(angles.x + air * (i ? 0.5 : -0.5), -0.55, rideW), 0, s * 0.92 * rideW);
+        knee.rotation.x = lerp(angles.y + air * 0.44, 0.14, rideW);
+        shoe.rotation.x = -(hip.rotation.x + knee.rotation.x) * (1 - Math.max(air, rideW));
+      });
       arms.forEach((a, i) => {
-        const s = i ? -1 : 1; let x = lerp(s * w * 0.8 * walk, -1.0, rideW), z = lerp(s * (0.22 + 0.7 * air), -s * 0.1, rideW);
+        const s = i ? -1 : 1; let x = lerp(armSwing[i], -1.0, rideW), z = lerp(s * (0.22 + 0.7 * air), -s * 0.1, rideW);
         if (m.fly) { x = 0; z = s * (1.5 + sin(clock * 3) * 0.12); }
         if (giveT > 0 && i === 0) { const q = smooth(0, 0.3, giveT); x = lerp(x, -1.5, q); z = lerp(z, 0, q); }
         if (waveT > 0 && i === 1) { const q = smooth(0, 0.25, waveT); x = lerp(x, 0, q); z = lerp(z, -2.55 + sin(clock * 13) * 0.35, q); }

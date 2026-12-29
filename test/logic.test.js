@@ -47,7 +47,7 @@ test('a tap finds the ground', () => {
 test('angles take the short way', () => { assert.ok(Math.abs(L.wrap(6.1) - (6.1 - 2 * Math.PI)) < 1e-9); assert.ok(L.dampAngle(3, -3, 5, 0.1) > 3); });
 
 test('saved progress handles broken data and preserves valid designs and foals', () => {
-  const empty = { design: null, foals: [], mute: false, round: 0, stars: 0 };
+  const empty = { design: null, foals: [], mute: false, round: 0, stars: 0, creation: null, decorations: 0 };
   for (const bad of ['true', '5', '"oops"', 'null', '[]', '{']) {
     assert.deepEqual(L.readSave(bad), empty);
   }

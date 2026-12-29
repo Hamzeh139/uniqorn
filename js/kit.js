@@ -6,6 +6,21 @@
   const K = UF.kit = {}, clamp = L.clamp, V = (x, y, z) => new T.Vector3(x, y, z);
   K.V = V;
 
+  // During stance the foot moves straight back at the body's forward speed.
+  // The swing returns it forward with matching velocity at both contacts.
+  K.groundStep = (phase, stance, stride, height, out) => {
+    const t = phase % 1, swing = clamp((t - stance) / (1 - stance), 0, 1);
+    return out.set(0, height * Math.sin(swing * Math.PI) ** 2, stride * (stance / 2 - t + L.smooth(0, 1, swing)));
+  };
+  // Aim two segments along local -Y at a foot target. The knee bends around X.
+  K.legAngles = (target, upper, lower, bend, out) => {
+    const down = Math.hypot(target.x, target.y);
+    const lengthSq = down * down + target.z * target.z;
+    const knee = bend * Math.acos(clamp((lengthSq - upper * upper - lower * lower) / (2 * upper * lower), -1, 1));
+    const hip = Math.atan2(-target.z, down) - Math.atan2(lower * Math.sin(knee), upper + lower * Math.cos(knee));
+    return out.set(hip, knee, Math.atan2(target.x, -target.y));
+  };
+
   // ---------------------------------------------------------------- distance to shapes
   /** A cone with round ends, from a (radius r1) to b (radius r2). */
   K.cone = (a, b, r1, r2, bone, k) => {
@@ -78,7 +93,8 @@
     const d = V(...dir).normalize(), r = V(0, 1, 0).cross(d).normalize(), u = d.clone().cross(r), g = new T.PlaneGeometry(1, 1, seg, seg), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const o = V(...center).addScaledVector(r, p.getX(i) * w).addScaledVector(u, p.getY(i) * h).addScaledVector(d, 0.5);
-      for (let j = 0; j < 40; j++) { const q = F(o.x, o.y, o.z); if (q < 0.002) break; o.addScaledVector(d, -q * 0.8); }
+      // A point beside the shape stays where it came closest.
+      let best = 9, bx = o.x, by = o.y, bz = o.z; for (let j = 0; j < 40; j++) { const q = F(o.x, o.y, o.z); if (q < best) { best = q; bx = o.x; by = o.y; bz = o.z; } if (q < 0.002) break; o.addScaledVector(d, -q * 0.8); } o.set(bx, by, bz);
       o.addScaledVector(d, lift || 0.008); p.setXYZ(i, o.x, o.y, o.z);
     }
     g.computeVertexNormals(); return g;
@@ -125,7 +141,7 @@
 
   K.heartShape = s => { const h = new T.Shape(); h.moveTo(0, -s); h.bezierCurveTo(-s * 1.5, 0, -s * 0.9, s * 1.1, 0, s * 0.45); h.bezierCurveTo(s * 0.9, s * 1.1, s * 1.5, 0, 0, -s); return h; };
   K.starShape = (r, q, n) => { const h = new T.Shape(); n = n || 5; for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n + Math.PI / 2, d = i % 2 ? r * (q || 0.5) : r; h[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } h.closePath(); return h; };
-  K.solid = (shape, depth, bevel) => { const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 }); g.translate(0, 0, -depth / 2); g.deleteAttribute('uv'); return g; };
+  K.solid = (shape, depth, bevel, light) => { const g = new T.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: light ? 1 : 3, curveSegments: light ? 3 : 10 }); g.translate(0, 0, -depth / 2); g.deleteAttribute('uv'); return g; };
   K.flower = (r, col, mid) => { const l = []; for (let i = 0; i < 5; i++) { const a = i / 5 * Math.PI * 2; l.push(K.put(K.ball(r * 0.52, col, undefined, 8), Math.cos(a) * r * 0.6, 0, Math.sin(a) * r * 0.6, [1, 0.45, 1])); } l.push(K.put(K.ball(r * 0.4, mid || 0xffd84d, undefined, 8), 0, r * 0.12, 0, [1, 0.7, 1])); return K.merge(l); };
 
   /** A picture drawn with a pen, used as a texture. */
@@ -145,6 +161,8 @@
     };
     return m;
   };
+  /** Painted things that shine in their own colour after dark. glow: a shared { value }. */
+  K.lantern = glow => { const m = new T.MeshLambertMaterial({ vertexColors: true }); m.onBeforeCompile = s => { s.uniforms.uGlow = glow; s.fragmentShader = 'uniform float uGlow;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*uGlow;'); }; m.customProgramCacheKey = () => 'lantern'; return m; };
   /** A soft light around the outline, as on a toy in a bright room. */
   K.rim = s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', ' float rimF=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),2.6); outgoingLight+=(diffuseColor.rgb*.9+vec3(.07,.055,.08))*rimF*.6;\n#include <opaque_fragment>'); };
   K.toy = o => { const m = new T.MeshStandardMaterial(Object.assign({ vertexColors: true, roughness: 0.55 }, o || {})); m.onBeforeCompile = K.rim; return m; };

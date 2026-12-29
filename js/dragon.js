@@ -9,6 +9,7 @@
     { H: 0.73, width: 0.34, length: 0.60, hs: 0.90, neck: 0.54 },
     { H: 0.91, width: 0.49, length: 0.79, hs: 1.07, neck: 0.59 }
   ];
+  const WALK_PHASE = [0.25, 0.75, 0.5, 0], GALLOP_PHASE = [0.62, 0.50, 0.12, 0];
   const torsoShapes = new Map();
   const DURATION = { rear: 1.35, twirl: 1.1, eat: 1.9, nod: 1.0, shake: 0.9, hop: 0.6, sneeze: 0.8 };
   const WHITE = 0xfffdf0, INK = 0x271e37, ROSE = 0xff947e;
@@ -116,6 +117,7 @@
     let s, neck, head, jaw, tail, tailTip, legs, ears, openEyes, closedEyes, hornTip, wings, wingRoot;
     let base, light, dark, accent, tip;
     let clock = Math.random() * 5, phase = 0, flap = 0, blink = 2, wink = 0, happy = 0, act = null;
+    const target = V(0, 0, 0), angles = V(0, 0, 0), bodyTilt = new T.Euler(), levelFeet = new T.Quaternion();
     let move = 0, gallop = 0, air = 0, fly = 0, rest = 0, graze = 0, pitchLook = 0, yawLook = 0, bank = 0;
 
     function buildBody(d) {
@@ -171,16 +173,14 @@
       for (const rear of [false, true]) for (const side of [-1, 1]) {
         const height = H - width * 0.5, upper = height * 0.52, lower = height - upper;
         const hip = group(model, side * width * 0.73, height - H, length * (rear ? -0.58 : 0.52));
-        const foot = group(hip, 0, -upper, 0);
+        const foot = group(hip, 0, -upper, 0), paw = group(foot, 0, -lower, 0);
         const r = rear ? 0.18 : 0.145;
         mesh(hip, [egg(0, -upper * 0.36, -0.015, r, upper * 0.80, r * 1.08, dark, light)], toy);
-        const paw = [
-          egg(0, -lower * 0.32, 0, r * 0.68, lower * 0.60, r * 0.72, dark, base),
-          egg(0, -lower + 0.083, 0.058, r * 0.92, 0.097, 0.177, dark, light)
-        ];
-        for (let i = -1; i < 2; i++) paw.push(egg(i * r * 0.49, -lower + 0.081, 0.177, 0.038, 0.038, 0.068, 0xffd999, WHITE));
-        mesh(foot, paw, toy);
-        legs.push({ hip, foot, rear });
+        mesh(foot, [egg(0, -lower * 0.38, 0, r * 0.68, lower * 0.64, r * 0.72, dark, base)], toy);
+        const toes = [egg(0, 0.083, 0.058, r * 0.92, 0.097, 0.177, dark, light)];
+        for (let i = -1; i < 2; i++) toes.push(egg(i * r * 0.49, 0.081, 0.177, 0.038, 0.038, 0.068, 0xffd999, WHITE));
+        mesh(paw, toes, toy);
+        legs.push({ hip, foot, paw, rear, upper, lower });
       }
     }
 
@@ -323,10 +323,11 @@
     };
     self.gait = () => ({ phase, move, gallop });
     self.update = (dt, m) => {
-      const sp = m.speed || 0, look = !act && m.look;
+      const sp = m.speed || 0, look = !act && m.look, size = self.size * scale;
+      const pace = sp / (self.size * Math.max(scale, 0.75));
       clock += dt;
-      move = damp(move, smooth(0.05, 1.1, sp), 9, dt);
-      gallop = damp(gallop, smooth(4.2, 7.5, sp), 6, dt);
+      move = damp(move, smooth(0.05, 1.1, pace), 9, dt);
+      gallop = damp(gallop, smooth(4.2, 7.5, pace), 6, dt);
       air = damp(air, m.air || m.fly ? 1 : 0, 10, dt);
       fly = damp(fly, m.fly ? 1 : 0, 6, dt);
       rest = damp(rest, m.rest ? 1 : 0, 3, dt);
@@ -334,10 +335,15 @@
       bank = damp(bank, clamp(m.turn || 0, -1, 1) * -0.17, 5, dt);
       pitchLook = damp(pitchLook, look ? clamp(look.x, -0.42, 0.47) : 0, 4, dt);
       yawLook = damp(yawLook, look ? clamp(look.y, -0.90, 0.90) : sin(clock * 0.48) * 0.25 * (1 - move), 4, dt);
-      phase = (phase + dt * sp / ((1.14 + sp * 0.25) * self.size * scale)) % 1;
+      const length = s.H - s.width * 0.5;
+      const stride = length * lerp(0.98, 2.75, gallop), stance = lerp(0.6, 0.28, gallop);
+      phase = (phase + dt * Math.min(sp / (stride * size), scale < 1 ? 4.6 : 3.8)) % 1;
       const wave = phase * PI * 2, breath = sin(clock * 2.05), idle = 1 - move;
-      let lift = sin(wave * 2) * move * 0.036 + breath * (0.012 + fly * 0.04);
-      let pitch = -fly * 0.08 + sin(wave) * gallop * 0.065 + graze * 0.06;
+      const groundLift = move * length * lerp(-0.055 + 0.018 * sin(wave * 2), -0.09 + 0.05 * sin(wave), gallop) + breath * 0.012;
+      const groundPitch = sin(wave) * gallop * 0.047 + graze * 0.06;
+      levelFeet.setFromEuler(bodyTilt.set(groundPitch, 0, bank)).invert();
+      let lift = groundLift + breath * fly * 0.04;
+      let pitch = groundPitch - fly * 0.08;
       let neckPitch = 0.035 * breath * idle + 0.07 * sin(wave * 2) * move + 0.97 * graze + 0.68 * rest;
       let headPitch = pitchLook + 0.37 * graze + rest * 0.24, yaw = 0, roll = bank, turnHead = yawLook;
       let jawOpen = 0, showHappy = happy > 0.03, leap = 0, rear = 0;
@@ -366,15 +372,19 @@
       head.rotation.set(headPitch, turnHead * 0.66, turnHead * 0.08);
       jaw.rotation.x = jawOpen;
       const tuck = Math.max(air, leap);
-      legs.forEach(({ hip, foot, rear: back }, i) => {
-        const angle = wave + lerp([0, 0.5, 0.5, 0][i], [0.46, 0.60, 0, 0.14][i], gallop) * PI * 2;
-        const walk = sin(angle) * move * lerp(0.44, 0.80, gallop);
-        let swing = lerp(walk, back ? 0.66 : -0.80, tuck);
-        let bend = lerp(Math.max(0, cos(angle)) * move * 0.78, back ? 0.69 : 1.27, tuck);
+      const groundPose = 1 - Math.max(tuck, rest, rear);
+      legs.forEach(({ hip, foot, paw, rear: back, upper, lower }, i) => {
+        K.groundStep(phase + lerp(WALK_PHASE[i], GALLOP_PHASE[i], gallop), stance, stride * move, length * lerp(0.17, 0.31, gallop) * move, target);
+        target.x = hip.position.x; target.y += 0.015 - s.H - groundLift; target.z += hip.position.z;
+        target.applyQuaternion(levelFeet).sub(hip.position);
+        K.legAngles(target, upper, lower, back ? -1 : 1, angles);
+        let swing = lerp(angles.x, back ? 0.66 : -0.80, tuck);
+        let bend = lerp(angles.y, back ? 0.69 : 1.27, tuck);
         swing = lerp(swing, back ? -1.06 : -1.28, rest);
         bend = lerp(bend, 2.37, rest);
-        hip.rotation.x = swing + (back ? 0.53 : -0.46 + sin(clock * 17 + i) * 0.15) * rear;
+        hip.rotation.set(swing + (back ? 0.53 : -0.46 + sin(clock * 17 + i) * 0.15) * rear, 0, angles.z * groundPose, 'ZXY');
         foot.rotation.x = bend + (back ? 0.12 : 0.74) * rear;
+        paw.rotation.set(-(swing + bend + groundPitch) * groundPose, 0, -(angles.z + bank) * groundPose);
       });
       for (let i = 0; i < ears.length; i++) ears[i].rotation.z = (i === 0 ? -1 : 1) * (sin(clock * 3 + i) * 0.10 - gallop * 0.15 - rest * 0.21);
       tail.rotation.set(0.04 + gallop * 0.19 + rest * 0.28, sin(clock * 2.4) * (0.24 + happy * 0.065), 0.06 * sin(clock * 2));

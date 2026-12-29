@@ -7,6 +7,7 @@
 
   // ---------------------------------------------------------------- the three bodies
   const BODY = 0, NECK = 1, HEAD = 2, LEG = 3, EAR = 11, BONES = 13;
+  const WALK_PHASE = [0.75, 0.25, 0, 0.5], GALLOP_PHASE = [0.50, 0.62, 0, 0.12];
   const SHAPES = [
     { H: 1.0, B: 0.335, L: 0.36, hs: 1.0, nl: 0.5, leg: 1 },      // classic
     { H: 0.72, B: 0.29, L: 0.23, hs: 1.12, nl: 0.3, leg: 0.95 },  // little
@@ -273,6 +274,8 @@
 
     // ---- movement
     let face = -1, phase = 0, blink = 2, blinkT = 0, happy = 0, act = null, move = 0, gallop = 0, bank = 0, flyW = 0, airW = 0, restW = 0, grazeW = 0, flap = 0, lookY = 0, lookX = 0, earT = 1, ear = 0, clock = Math.random() * 9;
+    const target = V(0, 0, 0), angles = V(0, 0, 0), bodyTilt = new T.Euler(), levelFeet = new T.Quaternion();
+    const legs = new Float32Array(8), legRoll = new Float32Array(4);
     const LEN = { rear: 1.7, twirl: 1.1, eat: 1.9, nod: 1.0, shake: 0.9, hop: 0.6, sneeze: 0.8 };
     self.play = (name, force) => { if (act && !force && act.name !== 'eat') return false; act = { name, t: 0 }; return true; };
     self.acting = () => act && act.name;
@@ -280,14 +283,28 @@
     self.glow = v => { matHorn.emissiveIntensity = v; };
     /** m: speed, fly, air, rest, graze, turn (how sharply), look: { x, y } in its own directions */
     self.update = (dt, m) => {
-      clock += dt; const sp = m.speed || 0, A = L.damp;
-      move = A(move, smooth(0.05, 1.1, sp), 9, dt); gallop = A(gallop, smooth(4.2, 7.5, sp), 6, dt); bank = A(bank, clamp(m.turn || 0, -1, 1) * (0.06 + gallop * 0.14), 5, dt); flyW = A(flyW, m.fly ? 1 : 0, 4, dt); airW = A(airW, m.air ? 1 : 0, 12, dt); restW = A(restW, m.rest ? 1 : 0, 2.6, dt); grazeW = A(grazeW, m.graze && !act ? 1 : 0, 3, dt);
-      phase = (phase + dt * sp / ((1.15 + 0.27 * sp) * self.size * scale)) % 1;
+      clock += dt; const sp = m.speed || 0, A = L.damp, size = self.size * scale, pace = sp / (self.size * max(scale, 0.75));
+      move = A(move, smooth(0.05, 1.1, pace), 9, dt); gallop = A(gallop, smooth(4.2, 7.5, pace), 6, dt); bank = A(bank, clamp(m.turn || 0, -1, 1) * (0.06 + gallop * 0.14), 5, dt); flyW = A(flyW, m.fly ? 1 : 0, 4, dt); airW = A(airW, m.air ? 1 : 0, 12, dt); restW = A(restW, m.rest ? 1 : 0, 2.6, dt); grazeW = A(grazeW, m.graze && !act ? 1 : 0, 3, dt);
+      const hoofY = 0.035, length = s.legs[0].hip - hoofY;
+      // The body only sinks as far as the longest step needs, so the legs stay long and straight.
+      const stride = length * lerp(0.98, 2.9, gallop), stance = lerp(0.6, 0.27, gallop);
+      phase = (phase + dt * min(sp / (stride * size), scale < 1 ? 4.6 : 3.8)) % 1;
       matHair.userData.wind.value = A(matHair.userData.wind.value, clamp(sp / 11, 0, 1) + flyW * 0.25, 4, dt);
-      const w = phase * PI * 2, off = [[0.25, 0.5], [0.75, 0.62], [0, 0], [0.5, 0.12]], still = 1 - move, breathe = sin(clock * 1.9);
-      let pitch = 0, y = 0, yaw = 0, neck = breathe * 0.02 * still, head = 0, headY = 0, roll = -bank, legs = [];
-      for (let q = 0; q < 4; q++) { const p = w + lerp(off[q][0], off[q][1], gallop) * PI * 2, a = lerp(0.42, 0.82, gallop) * move; legs.push(-a * sin(p) + (q > 1 ? 0.08 : -0.05) * gallop, max(0, cos(p)) * lerp(0.75, 1.35, gallop) * move); }
-      y += move * lerp(0.018 * sin(w * 2), 0.085 * sin(w + 0.7), gallop); pitch += move * gallop * 0.085 * sin(w + 2.2); neck += move * lerp(0.05 * sin(w * 2 + 1), 0.13 * sin(w + 2.6), gallop) + gallop * 0.2; head -= gallop * 0.12;
+      const w = phase * PI * 2, still = 1 - move, breathe = sin(clock * 1.9);
+      let y = move * length * lerp(-0.052 + 0.014 * sin(w * 2), -0.085 + 0.055 * sin(w + 0.7), gallop);
+      let pitch = move * gallop * 0.055 * sin(w + 2.2);
+      let yaw = 0, neck = breathe * 0.02 * still, head = 0, headY = 0, roll = -bank;
+      levelFeet.setFromEuler(bodyTilt.set(pitch, 0, roll)).invert();
+      for (let q = 0; q < 4; q++) {
+        const l = s.legs[q];
+        K.groundStep(phase + lerp(WALK_PHASE[q], GALLOP_PHASE[q], gallop), stance, stride * move, length * lerp(0.15, 0.32, gallop) * move, target);
+        target.x = l.x; target.y += hoofY - s.H - y; target.z += l.z;
+        target.applyQuaternion(levelFeet);
+        target.x -= l.x; target.y -= l.hip - s.H; target.z -= l.z;
+        K.legAngles(target, l.hip - l.knee, l.knee - hoofY, q < 2 ? 1 : -1, angles);
+        legs[q * 2] = angles.x; legs[q * 2 + 1] = angles.y; legRoll[q] = angles.z;
+      }
+      neck += move * lerp(0.05 * sin(w * 2 + 1), 0.13 * sin(w + 2.6), gallop) + gallop * 0.2; head -= gallop * 0.12;
       // look at whoever is there
       const lk = m.look && !act ? m.look : null; lookY = A(lookY, lk ? clamp(lk.y, -1.1, 1.1) : sin(clock * 0.37) * 0.3 * still, 4, dt); lookX = A(lookX, lk ? clamp(lk.x, -0.4, 0.5) : 0, 4, dt); headY += lookY; head += lookX;
       // in the air
@@ -296,12 +313,12 @@
       // asleep on the grass
       if (restW > 0.001) { const R4 = [[-1.45, 2.65], [-1.3, 2.6], [-1.25, 2.5], [-1.4, 2.45]]; for (let q = 0; q < 4; q++) { legs[q * 2] = lerp(legs[q * 2], R4[q][0], restW); legs[q * 2 + 1] = lerp(legs[q * 2 + 1], R4[q][1], restW); } y -= (s.H - s.B * 1.02) * restW - breathe * 0.012 * restW; neck += 0.62 * restW; head += 0.3 * restW; headY += (0.75 - headY) * restW; }
       if (grazeW > 0.001) { neck += 1.42 * grazeW; head += (0.35 + 0.07 * sin(clock * 9)) * grazeW; headY *= 1 - grazeW; pitch += 0.06 * grazeW; }
-      let pivot = 0, wy = 0;
+      let pivot = 0, gesture = 0;
       if (act) {
         act.t += dt; const n = act.name, t = act.t / LEN[n], e = sin(PI * clamp(t, 0, 1)), h = smooth(0, 0.25, t) * smooth(1, 0.75, t);
-        if (n === 'rear') { pivot = -0.82 * h; legs[0] = lerp(legs[0], -0.9 + sin(act.t * 13) * 0.35, h); legs[1] = lerp(legs[1], 1.4, h); legs[2] = lerp(legs[2], -0.9 - sin(act.t * 13) * 0.35, h); legs[3] = lerp(legs[3], 1.4, h); legs[4] += 0.82 * h; legs[6] += 0.82 * h; neck += 0.3 * h; head += 0.35 * h; happy = max(happy, 0.1); }
-        if (n === 'twirl') { yaw = smooth(0, 1, t) * PI * 2; y += e * 0.35; for (let q = 0; q < 4; q++) { legs[q * 2] = lerp(legs[q * 2], q < 2 ? -0.7 : 0.6, e); legs[q * 2 + 1] = lerp(legs[q * 2 + 1], 1.0, e); } happy = max(happy, 0.1); }
-        if (n === 'hop') { y += e * 0.42; for (let q = 0; q < 4; q++) { legs[q * 2] = lerp(legs[q * 2], q < 2 ? -0.6 : 0.5, e); legs[q * 2 + 1] = lerp(legs[q * 2 + 1], 0.9, e); } happy = max(happy, 0.1); }
+        if (n === 'rear') { gesture = h; pivot = -0.82 * h; legs[0] = lerp(legs[0], -0.9 + sin(act.t * 13) * 0.35, h); legs[1] = lerp(legs[1], 1.4, h); legs[2] = lerp(legs[2], -0.9 - sin(act.t * 13) * 0.35, h); legs[3] = lerp(legs[3], 1.4, h); legs[4] += 0.82 * h; legs[6] += 0.82 * h; neck += 0.3 * h; head += 0.35 * h; happy = max(happy, 0.1); }
+        if (n === 'twirl') { gesture = e; yaw = smooth(0, 1, t) * PI * 2; y += e * 0.35; for (let q = 0; q < 4; q++) { legs[q * 2] = lerp(legs[q * 2], q < 2 ? -0.7 : 0.6, e); legs[q * 2 + 1] = lerp(legs[q * 2 + 1], 1.0, e); } happy = max(happy, 0.1); }
+        if (n === 'hop') { gesture = e; y += e * 0.42; for (let q = 0; q < 4; q++) { legs[q * 2] = lerp(legs[q * 2], q < 2 ? -0.6 : 0.5, e); legs[q * 2 + 1] = lerp(legs[q * 2 + 1], 0.9, e); } happy = max(happy, 0.1); }
         if (n === 'eat') { neck += 0.42 * h; head += (0.1 + 0.13 * sin(act.t * 17)) * h; if (t > 0.5) happy = max(happy, 0.1); }
         if (n === 'nod') head += sin(act.t * 15) * 0.25 * h;
         if (n === 'shake') { roll += sin(act.t * 30) * 0.05 * h; headY += sin(act.t * 26) * 0.4 * h; }
@@ -311,7 +328,11 @@
       // put it on the bones
       const R = -s.L - 0.05, pv = pivot; inner.scale.setScalar(self.size * scale); inner.rotation.set(pv, yaw, 0); const hip = s.legs[2].hip * (1 - cos(pv)); inner.position.set(0, (y + R * sin(pv) + hip) * self.size * scale, (R - R * cos(pv) - s.legs[2].hip * sin(pv)) * self.size * scale);
       bones[BODY].rotation.set(pitch, 0, roll); bones[NECK].rotation.set(neck, headY * 0.4, 0); bones[HEAD].rotation.set(head, headY * 0.6, headY * 0.1);
-      for (let q = 0; q < 4; q++) { bones[LEG + q * 2].rotation.x = legs[q * 2]; bones[LEG + q * 2 + 1].rotation.x = legs[q * 2 + 1]; }
+      const groundPose = 1 - max(a, restW, gesture);
+      for (let q = 0; q < 4; q++) {
+        bones[LEG + q * 2].rotation.set(legs[q * 2], 0, legRoll[q] * groundPose, 'ZXY');
+        bones[LEG + q * 2 + 1].rotation.x = legs[q * 2 + 1];
+      }
       earT -= dt; if (earT < 0) { ear = 0.3; earT = 1.5 + Math.random() * 4; } ear = max(0, ear - dt); const ef = sin(ear / 0.3 * PI * 3) * 0.35; bones[EAR].rotation.set(gallop * -0.5, 0, ef); bones[EAR + 1].rotation.set(gallop * -0.5, 0, -ef * 0.4);
       tail.rotation.set(0.12 - gallop * 0.75 - flyW * 0.4 + move * 0.08 * sin(w * 2), sin(clock * 2.3) * (0.22 - gallop * 0.12), 0);
       flap += dt * lerp(1.6, 8.5, max(flyW, airW)); for (const o of wings) { const q = o.userData.side, up = lerp(0.95 + 0.07 * sin(flap), 0.42 + 0.78 * sin(flap), max(flyW, airW * 0.8)); o.rotation.set(0, q * lerp(0.55, 0.12, flyW), q * up); }

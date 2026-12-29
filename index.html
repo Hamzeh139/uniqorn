@@ -46,6 +46,7 @@
         <path d="M14 20l9 8M50 20l-9 8" stroke="white" stroke-width="5" stroke-linecap="round"/>
       </svg>
     </button>
+    <button type="button" class="round mid" id="clearingBtn" aria-label="Family clearing" hidden></button>
     <div id="tray" hidden></div>
     <div id="acts">
       <button id="offBtn" class="round big" type="button" aria-label="Get off"><canvas width="192" height="192"></canvas></button>
@@ -70,6 +71,22 @@
   <button id="homeBtn" class="round mid" type="button" aria-label="Choose another player" hidden>
     <svg viewBox="0 0 64 64" aria-hidden="true"><path d="M12 30v23h14V37h12v16h14V30L32 12Z" fill="#70c1ff" stroke="#3889db" stroke-width="4" stroke-linejoin="round"/><path d="M6 30 32 8l26 22" fill="none" stroke="#7354bc" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
+  <section id="activity" hidden aria-label="Family clearing">
+    <button class="round mid" id="leaveToy" type="button" aria-label="Back to forest">
+      <svg viewBox="0 0 64 64"><path d="M26 12 8 29l18 17V35h9c9 0 14 4 19 16C57 32 48 23 35 23h-9Z" fill="#8b60df" stroke="#6538c0" stroke-linejoin="round" stroke-width="3"/></svg>
+    </button>
+    <button class="round mid" id="replayToy" type="button" aria-label="Play again">
+      <svg viewBox="0 0 64 64"><path d="M48 22a20 20 0 1 0 3 18" fill="none" stroke="#21b891" stroke-width="8" stroke-linecap="round"/><path d="M55 8v21H34Z" fill="#21b891" stroke="#21b891" stroke-linejoin="round" stroke-width="4"/></svg>
+    </button>
+    <button class="round mid" id="toySky" type="button" aria-label="Night or day"></button>
+    <button class="round mid" id="skyRide" type="button" aria-label="Fly along your drawing" hidden></button>
+    <button class="round mid" id="toCastle" type="button" aria-label="Visit the moonlight castle" hidden>
+      <svg viewBox="0 0 64 64" stroke-width="2.4" stroke-linejoin="round"><path d="M21 28h22v29H21z" fill="#ffbce3" stroke="#ba66b5"/><path d="M25 37V15h14v22M8 57V28h12v29zm36 0V28h12v29z" fill="#ffd893" stroke="#e2994a"/><path d="M32 3 21 20h22ZM14 14 4 30h20Zm36 0L40 30h20Z" fill="#b690ff" stroke="#7750da"/><path d="M27 57V46a5 5 0 0 1 10 0v11Z" fill="#7f50a6"/></svg>
+    </button>
+    <canvas id="toyFood" width="192" height="192" hidden></canvas>
+    <div id="choices" role="group" aria-label="Choose a flower or dinosaur"></div>
+    <div id="cloudRide" aria-hidden="true"></div>
+  </section>
   <section id="title" aria-label="Choose a player">
     <h1><span>Forest</span> <span>Friends</span></h1>
     <div class="players">
@@ -99,6 +116,11 @@
 <script src="js/studio.js"></script>
 <script src="js/dragon.js"></script>
 <script src="js/dinosaurs.js"></script>
+<script src="js/stage.js"></script>
+<script src="js/parade.js"></script>
+<script src="js/clay.js"></script>
+<script src="js/castle.js"></script>
+<script src="js/clearing.js"></script>
 <script src="js/play.js"></script>
 <script src="js/start.js"></script>
 </body>

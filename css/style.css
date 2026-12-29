@@ -116,3 +116,30 @@ h1 span:last-child { -webkit-text-stroke-color: #21aa83; }
   #studio { --panel-gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) { .players button, .round.call-me { transition: none; animation: none; } }
+
+/* The moonlight parade. The centre stays clear for drawing and stamping. */
+#clearingBtn { position: absolute; left: calc(var(--gap) + var(--l)); bottom: calc(var(--big) + var(--gap) * 3 + var(--b)); }
+#activity { position: absolute; inset: 0; pointer-events: none; --toy: min(var(--mid), 16vw, 16vh); }
+#activity button { width: var(--toy); height: var(--toy); pointer-events: auto; }
+#activity > button, #choices, #toyFood { position: absolute; }
+#toySky { right: calc(var(--gap) + var(--r)); top: calc(var(--gap) + var(--t)); }
+#skyRide { right: calc(var(--gap) * 2 + var(--r) + var(--toy)); top: calc(var(--gap) + var(--t)); }
+#toCastle { left: calc(50% - var(--toy) * .5); top: calc(var(--gap) + var(--t)); background: #fff7c1; box-shadow: 0 5px #efaa57, 0 0 20px #fffbaa; }
+#toCastle svg, #choices svg { width: 84%; height: 84%; }
+#toyFood { width: calc(.8 * var(--toy)); left: calc(var(--l) + var(--mid) + 2 * var(--gap)); top: calc(1.3 * var(--gap) + var(--t)); }
+#leaveToy, #replayToy, #choices { bottom: calc(1.6 * var(--gap) + var(--b)); }
+#leaveToy { left: calc(var(--gap) + var(--l)); }
+#replayToy { right: calc(var(--gap) + var(--r)); }
+#choices { left: 50%; transform: translateX(-50%); display: flex; gap: var(--gap); }
+#choices [aria-pressed=true] { box-shadow: 0 0 0 4px #ffcd47, 0 7px 0 #e18c40, 0 9px 15px #76529455; transform: translateY(-5%); }
+#activity.court #choices, #activity.court #toyFood, #activity.court #toySky, #activity.court #skyRide, #activity.court #toCastle { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  #toCastle { animation: bob 2.4s ease-in-out infinite; }
+  #activity.court #cloudRide { position:absolute; inset:0; background: radial-gradient(ellipse 55% 70% at 0 80%,white 55%,transparent), radial-gradient(ellipse 70% 60% at 95% 65%,white 50%,transparent), linear-gradient(#b7edff, #ffe1f9); animation: cloudRide .95s ease-out forwards; }
+  @keyframes cloudRide { from { transform: translateY(0); } to {transform: translateY(-110%); opacity: 0;} }
+  @keyframes bob { 50% { transform: translateY(6%) rotate(4deg); } }
+}
+#toyHand { position: absolute; left: 0; top: 0; width: clamp(56px, 11vmin, 84px); opacity: 0; transition: opacity .4s; pointer-events: none; } #toyHand.on { opacity: 1; }
+#toyHand svg { display: block; width: 100%; filter: drop-shadow(0 4px 6px rgba(60, 40, 90, .35)); } #toyHand i { display: none; }
+#toySky .sun, .night #toySky .moon { display: none; } .night #toySky .sun { display: inline; }
+#clearingBtn svg, #leaveToy svg, #replayToy svg { width: 76%; height: 76%; }

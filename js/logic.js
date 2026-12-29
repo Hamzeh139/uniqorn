@@ -24,6 +24,8 @@
     { id: 'mint', x: -60, z: -26, r: 4.2, hair: 3, color: 0x35dcc4 },
     { id: 'rainbow', x: 6, z: -67, r: 5.2, hair: 8, color: 0xffffff }
   ];
+  /** The family clearing: beside the first path, in the first picture. No tree grows this close to the middle. */
+  L.CLEARING = { x: -5.3, z: 9.2, r: 3.3 };
   L.SPOTS = { apple: { x: -27, z: 7, r: 6 }, mushrooms: { x: -3, z: -26, r: 6 }, mushrooms2: { x: -22, z: 62, r: 6 } };
 
   const S = L.smooth;
@@ -149,13 +151,75 @@
     if (save.stars !== 127) return null;
     save.stars = 0;
     save.round++;
-    if (save.foals.length >= 5) return null;
+    if (save.foals.length >= 5) {
+      save.decorations = Math.min(7, (save.decorations || 0) + 1);
+      return null;
+    }
     const baby = { ...L.surprise(random), shape: 1, hat: random() < 0.5 ? 0 : Math.floor(random() * 4), style: Math.floor(random() * 4) };
     save.foals.push(baby);
     return baby;
   };
 
-  L.readSave = raw => {
+  const distance = (a,b) => Math.hypot(a[0]-b[0], a[1]-b[1]);
+  // Record the drawing by distance, independent of the speed of a finger or the device.
+  L.flowerPath = raw => {
+    const path = raw.map(([x,z]) => [L.clamp(x,-4,4), L.clamp(z,-2.6,2.6)]);
+    if (!path.length) return [];
+    const lengths = [0];
+    for (let i=1; i<path.length; i++) lengths.push(lengths[i-1]+distance(path[i-1],path[i]));
+    const total = lengths[lengths.length-1];
+    if (total < 0.45) {
+      const x = L.clamp(path[0][0],-2.75,2.75), z = L.clamp(path[0][1],-1.35,1.35);
+      return Array.from({length: 29}, (_,i) => [x+1.2*Math.cos(i*Math.PI/14), z+1.2*Math.sin(i*Math.PI/14)]);
+    }
+    const steps = Math.min(47, Math.ceil(total / 0.21));
+    const result = [path[0]];
+    for (let n=1, i=1; n<steps; n++) {
+      const at = total * n / steps;
+      while (lengths[i] < at) i++;
+      const t = (at-lengths[i-1]) / (lengths[i]-lengths[i-1]);
+      result.push(path[i].map((v,j) => L.lerp(path[i-1][j],v,t)));
+    }
+    result.push(path[path.length-1]);
+    return result;
+  };
+
+  const cross = (a,b,c) => (b[0]-a[0])*(c[1]-a[1]) - (b[1]-a[1])*(c[0]-a[0]);
+  L.flowerGag = points => {
+    if (points.length < 4) return 'bounce';
+    if (distance(points[0],points[points.length-1]) < 0.65 && points.some(p => distance(p,points[0]) > 1)) return 'loop';
+    for (let i=1; i<points.length; i++) for (let j=i+3; j<points.length; j++) {
+      const a=points[i-1], b=points[i], c=points[j-1], d=points[j];
+      if (cross(a,b,c)*cross(a,b,d)<0 && cross(c,d,a)*cross(c,d,b)<0) return 'cross';
+    }
+    // Sample broad turns to avoid classifying small hand tremors as zigzags.
+    let last = 0;
+    for (let i=3; i<points.length-3; i++) {
+      const turn = cross(points[i-3],points[i],points[i+3]);
+      if (Math.abs(turn)<0.17) continue;
+      if (last * turn < 0) return 'zigzag';
+      last = turn;
+    }
+    return 'bounce';
+  };
+
+  L.SPECIES = ['longneck','stegosaur','triceratops'];
+  L.stampClay = (c,type) => ({ figures: [...(c ? c.figures : []),type].slice(-3), moves: [] });
+  L.moveClay = (c,type) => ({ figures: c.figures.slice(), moves: [...c.moves,type].slice(-6) });
+  function readCreation(c, player) {
+    if (!c || typeof c !== 'object') return null;
+    if (player === 'boy') {
+      const valid = (items,limit) => Array.isArray(items) && items.length<=limit && items.every(t => L.SPECIES.includes(t));
+      if (!valid(c.figures,3) || !c.figures.length || !valid(c.moves,6) || c.moves.some(t => !c.figures.includes(t))) return null;
+      return {figures:c.figures, moves:c.moves};
+    }
+    if (!Array.isArray(c.points) || c.points.length<2 || c.points.length>48 ||
+        !Number.isInteger(c.color) || c.color<0 || c.color>=L.count('hair')) return null;
+    if (!c.points.every(p => Array.isArray(p) && p.length===2 && p.every(Number.isFinite) &&
+        Math.abs(p[0])<=4 && Math.abs(p[1])<=2.6) || c.points.every(p => distance(p,c.points[0])<0.001)) return null;
+    return {points:c.points, color:c.color};
+  }
+  L.readSave = (raw, player = 'girl') => {
     let data;
     try { data = JSON.parse(raw); } catch { data = null; }
     if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
@@ -163,6 +227,8 @@
       design: data.design ? L.fixDesign(data.design) : null,
       foals: Array.isArray(data.foals) ? data.foals.slice(0, 5).map(L.fixDesign) : [],
       mute: !!data.mute,
+      creation: readCreation(data.creation, player),
+      decorations: Number.isInteger(data.decorations) && data.decorations >= 0 && data.decorations <= 7 ? data.decorations : 0,
       stars: Number.isInteger(data.stars) && data.stars >= 0 && data.stars < 127 ? data.stars : 0,
       round: Number.isSafeInteger(data.round) && data.round >= 0 ? data.round : 0
     };

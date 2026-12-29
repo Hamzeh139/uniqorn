@@ -32,6 +32,8 @@
       bell: t => { [0, 0.2, 0.4].forEach((q, i) => { [1, 2.76, 5.4].forEach((m, k) => { const g = tone('sine', 1180 * m * (i % 2 ? 1.12 : 1), t + q, 0.002, 0.8 / (k + 1), 0.15 / (k + 1)); g.connect(echo); }); }); },
       star: t => { [72, 76, 79, 84, 88].forEach((n, i) => box(hz(n + 12), t + i * 0.07, 0.24, out)); },
       note: (t, n) => { box(hz([72, 74, 76, 79, 81, 84, 86][n % 7]), t, 0.4, out); box(hz([76, 77, 79, 83, 84, 88, 91][n % 7]), t + 0.11, 0.3, out); box(hz(96), t + 0.22, 0.14, out); },
+      /** One flower. The higher it grows on the lawn, the higher it sings. */
+      petal: (t, n) => box(hz([60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84][n % 11]), t, 0.2, out),
       magic: t => { for (let i = 0; i < 12; i++) box(hz(72 + [0, 2, 4, 7, 9][i % 5] + 12 * Math.floor(i / 5)), t + i * 0.045, 0.14, out); },
       boing: t => { const o = c.createOscillator(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(150, t); o.frequency.exponentialRampToValueAtTime(560, t + 0.35); l.frequency.value = 22; lg.gain.setValueAtTime(70, t); lg.gain.linearRampToValueAtTime(5, t + 0.5); l.connect(lg); lg.connect(o.frequency); env(g, t, 0.01, 0.35, 0.5); o.connect(g); g.connect(out); o.start(t); l.start(t); o.stop(t + 0.6); l.stop(t + 0.6); },
       jump: t => tone('sine', 300, t, 0.01, 0.25, 0.2, out, 720), flap: t => hiss(t, 0.2, 0.13, 'lowpass', 500, 1, 160), splash: t => { hiss(t, 0.35, 0.2, 'bandpass', 1500, 0.8, 500); tone('sine', 500, t + 0.05, 0.01, 0.12, 0.12, out, 950); },

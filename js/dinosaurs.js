@@ -8,7 +8,7 @@
   const { sin, cos, PI } = Math;
   const ink = 0x352c48, cream = 0xffefd1;
   const homes = [
-    { type: 'longneck', x: -1.6, z: 5, yaw: 2.5, scale: 1.12 },
+    { type: 'longneck', x: -1.1, z: 10.2, yaw: 2.9, scale: 1.12 },
     { type: 'stegosaur', x: 5, z: 8, yaw: -2.4, scale: 1.16 },
     { type: 'triceratops', x: -20, z: 12, yaw: 1.8, scale: 1.19 },
     { type: 'stegosaur', x: -29, z: -12, yaw: 0.9, scale: 0.95 },
@@ -69,18 +69,24 @@
     return put(g, x, y, z, size, lean, PI / 2);
   }
 
-  function geometry(type, p) {
+  function geometry(type, p, articulated = false) {
     const long = type === 'longneck', plated = type === 'stegosaur';
     const body = [
       egg(p.skin, 0, 0.79, -0.07, [0.59, 0.59, 0.93], p.light, 0, 16),
       egg(p.belly, 0, 0.59, 0.36, [0.48, 0.36, 0.56], p.light)
     ];
+    const feet = [], plates = [];
     for (const side of [-1, 1]) {
       for (const z of [-0.55, 0.49]) {
         const x = side * 0.375;
-        body.push(egg(p.skin, x, 0.32, z, [0.225, 0.32, 0.247], p.light));
+        const parts = [egg(p.skin, x, 0.32, z, [0.225, 0.32, 0.247], p.light)];
         for (const toe of [-1, 0, 1]) {
-          body.push(egg(cream, x + toe * 0.105, 0.1, z + 0.186, [0.065, 0.073, 0.089], undefined, 0, 8));
+          parts.push(egg(cream, x + toe * 0.105, 0.1, z + 0.186, [0.065, 0.073, 0.089], undefined, 0, 8));
+        }
+        if (articulated) {
+          feet.push({ x, z, name: (z > 0 ? 'front-' : 'rear-') + (side < 0 ? 'left' : 'right'), geo: combine(parts).translate(-x, -0.44, -z) });
+        } else {
+          body.push(...parts);
         }
       }
       for (const [y, z, size] of [[0.84, -0.52, 1], [0.99, -0.34, 0.77], [0.78, -0.26, 0.54]]) {
@@ -95,9 +101,12 @@
       head.push(curve([[0, -1.37, -0.19], [0, -0.98, -0.13], [0, -0.45, -0.1], [0, -0.06, -0.08]],
         t => 0.34 - t * 0.15, p.skin, p.light));
     } else if (plated) {
-      for (const side of [-1, 1]) {
-        for (const [z, y, s] of [[0.55, 1.21, 0.55], [0.2, 1.34, 0.9], [-0.2, 1.37, 1], [-0.58, 1.24, 0.82]]) {
-          body.push(plate(p.accent, side * 0.18, y, z + side * 0.05, s, side * 0.24));
+      for (const [z, y, size] of [[0.55, 1.21, 0.55], [0.2, 1.34, 0.9], [-0.2, 1.37, 1], [-0.58, 1.24, 0.82]]) {
+        const pair = [-1, 1].map(side => plate(p.accent, side * 0.18, y, z + side * 0.05, size, side * 0.24));
+        if (articulated) {
+          plates.push({ y, z, geo: combine(pair).translate(0, -y, -z) });
+        } else {
+          body.push(...pair);
         }
       }
     } else {
@@ -126,10 +135,48 @@
     // Put the long neck's pivot where it joins the body so a nod doesn't pull it loose.
     const headPivotY = long ? 0.85 : p.headY;
     const headPivotZ = long ? 0.49 : headZ;
-    const headGeo = merge(head);
+    const headGeo = combine(head);
     headGeo.translate(0, p.headY - headPivotY, headZ - headPivotZ);
-    return { body: merge(body), head: headGeo, tail: merge(tail), headPivotY, headPivotZ };
+    return { body: combine(body), head: headGeo, tail: combine(tail), headPivotY, headPivotZ, feet, plates };
   }
+
+  function combine(parts) {
+    const geometry = merge(parts);
+    parts.forEach(part => part.dispose());
+    return geometry;
+  }
+
+  // Workshop copies can share geometry for the lifetime of a single scene.
+  UF.makeDinoFactory = function () {
+    const models = new Map();
+    const material = new T.MeshLambertMaterial({ vertexColors: true });
+    return function makeDino(type) {
+      if (!models.has(type)) models.set(type, geometry(type, looks[type], true));
+      const model = models.get(type);
+      const root = new T.Group();
+      const add = (parent, name, geo, x = 0, y = 0, z = 0) => {
+        const part = new T.Mesh(geo, material);
+        part.name = name;
+        part.castShadow = true;
+        part.position.set(x, y, z);
+        parent.add(part);
+        return part;
+      };
+      add(root, 'body', model.body);
+      add(root, 'head', model.head, 0, model.headPivotY, model.headPivotZ);
+      add(root, 'tail', model.tail, 0, 0.74, -0.72);
+      for (const foot of model.feet) add(root, foot.name, foot.geo, foot.x, 0.44, foot.z);
+      if (model.plates.length) {
+        const plates = new T.Group();
+        plates.name = 'plates';
+        root.add(plates);
+        model.plates.forEach((plate, i) => add(plates, 'plate-' + i, plate.geo, 0, plate.y, plate.z));
+      }
+      return root;
+    };
+  };
+
+  UF.makeDino = type => UF.makeDinoFactory()(type);
 
   UF.Dinosaurs = function (scene, fx, sound) {
     const mat = new T.MeshLambertMaterial({ vertexColors: true });

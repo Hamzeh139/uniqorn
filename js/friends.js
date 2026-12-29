@@ -21,6 +21,9 @@
     return new T.Mesh(g, m);
   }
 
+  UF.bunnyModel = bunny;
+  UF.flutterModel = flutter;
+
   /** api: scene, fx, sound */
   UF.Friends = function (scene, fx, sound) {
     const self = { list: [] }, mat = new T.MeshLambertMaterial({ vertexColors: true }), r = L.rng(33), KD = UF.KIND;
